@@ -752,6 +752,9 @@
             padding: 0 4px;
         }
         .chat-message.user .chat-sender { text-align: right; }
+        .chat-table { border-collapse: collapse; font-size: 12px; margin: 4px 0; display: block; overflow-x: auto; }
+        .chat-table th, .chat-table td { border: 1px solid var(--border-color, #ccc); padding: 3px 6px; text-align: left; vertical-align: top; }
+        .chat-table th { font-weight: 600; }
         .chat-suggestions {
             display: flex;
             flex-wrap: wrap;
@@ -1192,6 +1195,13 @@
 
     <script>
         const API_URL = 'https://script.google.com/macros/s/AKfycbzzwhBtsTYoT04KPGy6QGur4BfsDAQjjRdL5DInfFLTLnbOT5SKrSf4w3W8jFCPfJ-kvQ/exec';
+        // Escape text before putting it into HTML
+        function esc(v) {
+            return String(v == null ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
         let allWines = [];
         let expandedCards = new Set();
 
@@ -1336,7 +1346,7 @@
             const grapeFilter = document.getElementById('grapeFilter');
             grapeFilter.innerHTML = '<option value="">All Grapes</option>';
             Array.from(grapes).sort().forEach(grape => {
-                grapeFilter.innerHTML += `<option value="${grape}">${grape}</option>`;
+                grapeFilter.innerHTML += `<option value="${esc(grape)}">${esc(grape)}</option>`;
             });
 
             // Populate country filter
@@ -1350,7 +1360,7 @@
             const countryFilter = document.getElementById('countryFilter');
             countryFilter.innerHTML = '<option value="">All Countries</option>';
             Array.from(countries).sort().forEach(country => {
-                countryFilter.innerHTML += `<option value="${country}">${country}</option>`;
+                countryFilter.innerHTML += `<option value="${esc(country)}">${esc(country)}</option>`;
             });
 
             // Populate wine type filter dynamically
@@ -1364,7 +1374,7 @@
             const wineTypeFilter = document.getElementById('wineTypeFilter');
             wineTypeFilter.innerHTML = '<option value="">All Wine Types</option>';
             Array.from(wineTypes).sort().forEach(type => {
-                wineTypeFilter.innerHTML += `<option value="${type}">${type}</option>`;
+                wineTypeFilter.innerHTML += `<option value="${esc(type)}">${esc(type)}</option>`;
             });
         }
 
@@ -1620,15 +1630,15 @@
                     <div class="wine-card ${isExpanded ? 'expanded' : ''}" id="card-${wineId}">
                         <div class="wine-header">
                             ${photoUrl ? 
-                                `<img src="${photoUrl}" alt="${wine.wineName || 'Wine'}" class="wine-image" onerror="this.style.display='none'">` :
+                                `<img src="${esc(photoUrl)}" alt="${esc(wine.wineName) || 'Wine'}" class="wine-image" onerror="this.style.display='none'">` :
                                 `<div class="wine-image-placeholder">No Image</div>`
                             }
                             <div class="wine-title-section">
-                                <div class="wine-name">${wine.wineName || 'Unnamed Wine'}</div>
-                                <div class="wine-producer">${wine.producer || ''}</div>
+                                <div class="wine-name">${esc(wine.wineName) || 'Unnamed Wine'}</div>
+                                <div class="wine-producer">${esc(wine.producer) || ''}</div>
                                 <div class="wine-meta">
-                                    <span class="wine-type-badge ${(wine.wineType || '').toLowerCase()}">${wine.wineType || ''}</span>
-                                    ${wine.vintage || ''} ${wine.varietal ? '| ' + wine.varietal : ''}
+                                    <span class="wine-type-badge ${esc((wine.wineType || '').toLowerCase().replace(/[^a-z]/g,''))}">${esc(wine.wineType)}</span>
+                                    ${esc(wine.vintage) || ''} ${wine.varietal ? '| ' + esc(wine.varietal) : ''}
                                     ${score ? `<span class="wine-score-badge" title="${scoreLabel ? 'Community score (no professional score available)' : 'Professional score'}">${score}${scoreLabel}</span>` : ''}
                                 </div>
                             </div>
@@ -1637,27 +1647,27 @@
                         <div class="wine-details">
                             <div class="wine-detail-row">
                                 <span class="wine-detail-label">Region:</span>
-                                <span class="wine-detail-value">${wine.region || 'N/A'}${wine.subRegion ? ` - ${wine.subRegion}` : ''}</span>
+                                <span class="wine-detail-value">${esc(wine.region) || 'N/A'}${wine.subRegion ? ` - ${esc(wine.subRegion)}` : ''}</span>
                             </div>
                             <div class="wine-detail-row">
                                 <span class="wine-detail-label">Country:</span>
-                                <span class="wine-detail-value">${wine.country || 'N/A'}</span>
+                                <span class="wine-detail-value">${esc(wine.country) || 'N/A'}</span>
                             </div>
                             <div class="wine-detail-row">
                                 <span class="wine-detail-label">Bottles:</span>
-                                <span class="wine-detail-value">${wine.quantity || 0}</span>
+                                <span class="wine-detail-value">${esc(wine.quantity) || 0}</span>
                             </div>
                             ${drinkFrom || drinkTo ? `
                                 <div class="wine-detail-row">
                                     <span class="wine-detail-label">Drink Window:</span>
-                                    <span class="wine-detail-value">${drinkFrom || 'Now'} - ${drinkTo || 'Later'}</span>
+                                    <span class="wine-detail-value">${esc(drinkFrom) || 'Now'} - ${esc(drinkTo) || 'Later'}</span>
                                 </div>
                             ` : ''}
                             
                             ${wine.tastingNotes ? `
                                 <div class="wine-notes">
                                     <div class="wine-notes-title">Tasting Notes</div>
-                                    ${wine.tastingNotes}
+                                    ${esc(wine.tastingNotes)}
                                 </div>
                             ` : ''}
                             
@@ -1665,61 +1675,61 @@
                                 ${wine.designation ? `
                                     <div class="wine-detail-row">
                                         <span class="wine-detail-label">Designation:</span>
-                                        <span class="wine-detail-value">${wine.designation}</span>
+                                        <span class="wine-detail-value">${esc(wine.designation)}</span>
                                     </div>
                                 ` : ''}
                                 ${wine.vineyard ? `
                                     <div class="wine-detail-row">
                                         <span class="wine-detail-label">Vineyard:</span>
-                                        <span class="wine-detail-value">${wine.vineyard}</span>
+                                        <span class="wine-detail-value">${esc(wine.vineyard)}</span>
                                     </div>
                                 ` : ''}
                                 ${wine.appellation ? `
                                     <div class="wine-detail-row">
                                         <span class="wine-detail-label">Appellation:</span>
-                                        <span class="wine-detail-value">${wine.appellation}</span>
+                                        <span class="wine-detail-value">${esc(wine.appellation)}</span>
                                     </div>
                                 ` : ''}
                                 ${wine.masterVarietal ? `
                                     <div class="wine-detail-row">
                                         <span class="wine-detail-label">Master Varietal:</span>
-                                        <span class="wine-detail-value">${wine.masterVarietal}</span>
+                                        <span class="wine-detail-value">${esc(wine.masterVarietal)}</span>
                                     </div>
                                 ` : ''}
                                 ${wine.size ? `
                                     <div class="wine-detail-row">
                                         <span class="wine-detail-label">Bottle Size:</span>
-                                        <span class="wine-detail-value">${wine.size}</span>
+                                        <span class="wine-detail-value">${esc(wine.size)}</span>
                                     </div>
                                 ` : ''}
                                 ${wine.quantityConsumed ? `
                                     <div class="wine-detail-row">
                                         <span class="wine-detail-label">Consumed:</span>
-                                        <span class="wine-detail-value">${wine.quantityConsumed} bottles</span>
+                                        <span class="wine-detail-value">${esc(wine.quantityConsumed)} bottles</span>
                                     </div>
                                 ` : ''}
                                 ${wine.location ? `
                                     <div class="wine-detail-row">
                                         <span class="wine-detail-label">Storage Location:</span>
-                                        <span class="wine-detail-value">${wine.location}</span>
+                                        <span class="wine-detail-value">${esc(wine.location)}</span>
                                     </div>
                                 ` : ''}
                                 ${wine.foodPairings ? `
                                     <div class="wine-detail-row">
                                         <span class="wine-detail-label">Food Pairings:</span>
-                                        <span class="wine-detail-value">${wine.foodPairings}</span>
+                                        <span class="wine-detail-value">${esc(wine.foodPairings)}</span>
                                     </div>
                                 ` : ''}
                                 ${wine.purchaseDate ? `
                                     <div class="wine-detail-row">
                                         <span class="wine-detail-label">Purchase Date:</span>
-                                        <span class="wine-detail-value">${wine.purchaseDate}</span>
+                                        <span class="wine-detail-value">${esc(wine.purchaseDate)}</span>
                                     </div>
                                 ` : ''}
                                 ${wine.purchasePrice ? `
                                     <div class="wine-detail-row">
                                         <span class="wine-detail-label">Purchase Price:</span>
-                                        <span class="wine-detail-value">${wine.purchasePrice}</span>
+                                        <span class="wine-detail-value">${esc(wine.purchasePrice)}</span>
                                     </div>
                                 ` : ''}
                                 ${wine.currentValue ? `
@@ -1743,19 +1753,19 @@
                                 ${wine.windowSource ? `
                                     <div class="wine-detail-row">
                                         <span class="wine-detail-label">Drink Window Source:</span>
-                                        <span class="wine-detail-value">${wine.windowSource}</span>
+                                        <span class="wine-detail-value">${esc(wine.windowSource)}</span>
                                     </div>
                                 ` : ''}
                                 ${wine.communityNotes ? `
                                     <div class="wine-notes">
                                         <div class="wine-notes-title">Community Notes</div>
-                                        ${wine.communityNotes}
+                                        ${esc(wine.communityNotes)}
                                     </div>
                                 ` : ''}
                                 ${wine.personalNotes ? `
                                     <div class="wine-notes">
                                         <div class="wine-notes-title">Personal Notes</div>
-                                        ${wine.personalNotes}
+                                        ${esc(wine.personalNotes)}
                                     </div>
                                 ` : ''}
                             ` : ''}
@@ -2024,6 +2034,34 @@
             window.URL.revokeObjectURL(url);
         }
 
+        // Reads CSV text properly: quoted fields may contain commas, quotes ("") and new lines
+        function parseCsv(text) {
+            const rows = [];
+            let row = [], field = '', inQuotes = false;
+            for (let i = 0; i < text.length; i++) {
+                const c = text[i];
+                if (inQuotes) {
+                    if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+                    else if (c === '"') { inQuotes = false; }
+                    else { field += c; }
+                } else if (c === '"') {
+                    inQuotes = true;
+                } else if (c === ',') {
+                    row.push(field); field = '';
+                } else if (c === '\n' || c === '\r') {
+                    if (c === '\r' && text[i + 1] === '\n') i++;
+                    row.push(field); field = '';
+                    if (row.some(v => v.trim() !== '')) rows.push(row);
+                    row = [];
+                } else {
+                    field += c;
+                }
+            }
+            row.push(field);
+            if (row.some(v => v.trim() !== '')) rows.push(row);
+            return rows;
+        }
+
         async function importCsv() {
             const csvData = document.getElementById('csvData').value.trim();
             if (!csvData) {
@@ -2032,12 +2070,12 @@
             }
 
             try {
-                const lines = csvData.split('\n').filter(line => line.trim());
-                const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+                const rows = parseCsv(csvData);
+                const headers = rows[0].map(h => h.trim());
                 
                 const wines = [];
-                for (let i = 1; i < lines.length; i++) {
-                    const values = lines[i].split(',').map(v => v.trim().replace(/^"|"$/g, ''));
+                for (let i = 1; i < rows.length; i++) {
+                    const values = rows[i].map(v => v.trim());
                     const wine = {};
                     
                     headers.forEach((header, index) => {
@@ -2107,14 +2145,17 @@
         <div class="chat-panel-header">
             <div>
                 <div class="chat-panel-title">🍷 AI Sommelier</div>
-                <div class="chat-panel-subtitle">Powered by Claude · Knows your cellar</div>
+                <div class="chat-panel-subtitle">Powered by Gemini · Knows your cellar</div>
             </div>
-            <button class="chat-close-btn" onclick="toggleChatPanel()">×</button>
+            <div>
+                <button class="chat-close-btn" onclick="clearChat()" title="Clear chat" style="font-size:12px;margin-right:6px;">Clear</button>
+                <button class="chat-close-btn" onclick="toggleChatPanel()">×</button>
+            </div>
         </div>
         <div class="chat-messages" id="chatMessages">
             <div class="chat-message assistant">
                 <div class="chat-sender">Sommelier</div>
-                <div class="chat-bubble">Bonjour! I'm your personal AI sommelier. I know every wine in your cellar and can search the wider wine world too. Ask me for a food pairing, a wine recommendation, or anything about wine!</div>
+                <div class="chat-bubble">Bonjour! I'm your personal AI sommelier. I know every wine in your cellar and can draw on general wine knowledge. Ask me for a food pairing, a wine recommendation, or anything about wine!</div>
             </div>
         </div>
         <div class="chat-suggestions" id="chatSuggestions">
@@ -2131,7 +2172,25 @@
 
     <script>
         // ===== CHATBOT LOGIC =====
+        const CHAT_KEY = 'wineChatHistory';
+        const CHAT_MAX = 20;
         let chatHistory = [];
+        try { chatHistory = JSON.parse(localStorage.getItem(CHAT_KEY) || '[]').slice(-CHAT_MAX); } catch (e) { chatHistory = []; }
+        function saveChatHistory() {
+            chatHistory = chatHistory.slice(-CHAT_MAX);
+            try { localStorage.setItem(CHAT_KEY, JSON.stringify(chatHistory)); } catch (e) { /* storage blocked: history just won't persist */ }
+        }
+        function clearChat() {
+            chatHistory = [];
+            try { localStorage.removeItem(CHAT_KEY); } catch (e) {}
+            document.querySelectorAll('#chatMessages .chat-message:not(:first-child)').forEach(el => el.remove());
+            document.getElementById('chatSuggestions').style.display = '';
+        }
+        function restoreChat() {
+            if (!chatHistory.length) return;
+            chatHistory.forEach(m => appendChatMessage(m.role, m.content));
+            document.getElementById('chatSuggestions').style.display = 'none';
+        }
         let chatOpen = false;
 
         function toggleChatPanel() {
@@ -2159,14 +2218,26 @@
             sendChatMessage();
         }
 
+        // Works out "ready / not yet / past window" in code, so the AI does not have to guess
+        function drinkStatus(w) {
+            const year = new Date().getFullYear();
+            const from = parseInt(w.drinkFrom), to = parseInt(w.drinkTo);
+            if (!from && !to) return ', Status:no window known';
+            if (from && year < from) return ', Status:not ready yet';
+            if (to && year > to) return ', Status:past window';
+            if (to && year === to) return ', Status:last year of window';
+            return ', Status:ready now';
+        }
+
         function buildCellarContext() {
             if (!allWines || allWines.length === 0) return "The cellar is currently empty or still loading.";
             const inStock = allWines.filter(w => parseInt(w.quantity) > 0);
             const lines = inStock.map(w => {
                 const score = w.personalScore ? `Prof.Score:${w.personalScore}` : (w.communityScore ? `CommunityScore:${w.communityScore}*` : '');
-                return `- ${w.wineName} (${w.producer}, ${w.vintage}, ${w.wineType}, ${w.region || ''}, ${w.country || ''}, Qty:${w.quantity}${score ? ', ' + score : ''}${w.drinkFrom ? ', DrinkFrom:'+w.drinkFrom : ''}${w.drinkTo ? '-'+w.drinkTo : ''}${w.foodPairings ? ', Pairings:'+w.foodPairings : ''})`;
+                return `- ${w.wineName} (${w.producer}, ${w.vintage}, ${w.wineType}, ${w.region || ''}, ${w.country || ''}, Qty:${w.quantity}${score ? ', ' + score : ''}${w.drinkFrom ? ', DrinkFrom:'+w.drinkFrom : ''}${w.drinkTo ? '-'+w.drinkTo : ''}${drinkStatus(w)}${w.foodPairings ? ', Pairings:'+w.foodPairings : ''})`;
             });
-            return `Tracy's wine cellar currently has ${inStock.length} wines in stock:\n${lines.join('\n')}`;
+            const today = new Date().toISOString().split('T')[0];
+            return `Today's date is ${today}. Tracy's wine cellar currently has ${inStock.length} wines in stock:\n${lines.join('\n')}`;
         }
 
         async function sendChatMessage() {
@@ -2186,6 +2257,7 @@
 
             // Add to history
             chatHistory.push({ role: 'user', content: userText });
+            saveChatHistory();
 
             // Show thinking indicator
             const thinkingId = showThinking();
@@ -2228,6 +2300,7 @@ RESPONSE RULES — follow strictly:
                     appendChatMessage('assistant', `Sorry, I had trouble: ${data.error}. Please try again.`);
                 } else if (data.reply) {
                     chatHistory.push({ role: 'assistant', content: data.reply });
+                    saveChatHistory();
                     appendChatMessage('assistant', data.reply);
                 }
 
@@ -2240,15 +2313,40 @@ RESPONSE RULES — follow strictly:
             sendBtn.disabled = false;
         }
 
+        // Escape first, then turn **bold** and | tables | into HTML
+        function formatChatText(text) {
+            const bold = t => t.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            const lines = esc(text).split('\n');
+            const out = [];
+            let i = 0;
+            while (i < lines.length) {
+                const isRow = l => /^\s*\|.*\|\s*$/.test(l);
+                if (isRow(lines[i])) {
+                    const tableLines = [];
+                    while (i < lines.length && isRow(lines[i])) { tableLines.push(lines[i]); i++; }
+                    const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => bold(c.trim()));
+                    const isSep = l => /^[\s|:-]+$/.test(l);
+                    let html = '<table class="chat-table">';
+                    tableLines.forEach((l, idx) => {
+                        if (isSep(l)) return;
+                        const tag = idx === 0 ? 'th' : 'td';
+                        html += '<tr>' + cells(l).map(c => `<${tag}>${c}</${tag}>`).join('') + '</tr>';
+                    });
+                    out.push(html + '</table>');
+                } else {
+                    out.push(bold(lines[i]) + '<br>');
+                    i++;
+                }
+            }
+            return out.join('');
+        }
+
         function appendChatMessage(role, text) {
             const messages = document.getElementById('chatMessages');
             const div = document.createElement('div');
             div.className = `chat-message ${role}`;
 
-            // Convert basic markdown-like bold (**text**) to <strong>
-            const formatted = text
-                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                .replace(/\n/g, '<br>');
+            const formatted = formatChatText(text);
 
             div.innerHTML = `
                 <div class="chat-sender">${role === 'user' ? 'You' : 'Sommelier'}</div>
@@ -2282,6 +2380,8 @@ RESPONSE RULES — follow strictly:
             if (el) el.remove();
         }
 
+        window.clearChat = clearChat;
+        restoreChat();
         window.toggleChatPanel = toggleChatPanel;
         window.sendChatMessage = sendChatMessage;
         window.sendSuggestion = sendSuggestion;
