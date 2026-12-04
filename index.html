@@ -1359,6 +1359,17 @@
         };
 
         // Helper function to normalize wine data field names
+        // The Sheet can hand back numbers (a location typed as 5, a vintage typed as 2018) or other
+        // non-text values. Turn every text field into a string so .trim() and friends never fail.
+        // Empty, 0 and false become '' (same as before this helper existed).
+        function txt(v) {
+            if (!v) return '';
+            if (typeof v === 'string') return v;
+            if (Array.isArray(v)) return v.join('; ');
+            if (typeof v === 'object') return '';
+            return String(v);
+        }
+
         function normalizeWine(wine) {
             if (!wine) {
                 console.error('normalizeWine received null/undefined wine');
@@ -1368,37 +1379,37 @@
             try {
                 return {
                     id: wine.id || '',
-                    wineName: wine.wineName || '',
-                    producer: wine.producer || '',
-                    vintage: wine.vintage || '',
-                    wineType: wine.wineType || wine.type || wine.color || '',
-                    varietal: wine.varietal || '',
-                    masterVarietal: wine.masterVarietal || '',
-                    designation: wine.designation || '',
-                    vineyard: wine.vineyard || '',
-                    region: wine.region || '',
-                    subRegion: wine.subRegion || '',
-                    appellation: wine.appellation || '',
-                    country: wine.country || '',
+                    wineName: txt(wine.wineName),
+                    producer: txt(wine.producer),
+                    vintage: txt(wine.vintage),
+                    wineType: txt(wine.wineType || wine.type || wine.color),
+                    varietal: txt(wine.varietal),
+                    masterVarietal: txt(wine.masterVarietal),
+                    designation: txt(wine.designation),
+                    vineyard: txt(wine.vineyard),
+                    region: txt(wine.region),
+                    subRegion: txt(wine.subRegion),
+                    appellation: txt(wine.appellation),
+                    country: txt(wine.country),
                     quantity: parseInt(wine.quantity) || 0,
                     quantityConsumed: parseInt(wine.quantityConsumed) || 0,
-                    size: wine.size || '',
-                    drinkFrom: wine.drinkFrom || wine.drinkWindowStart || '',
-                    drinkTo: wine.drinkTo || wine.drinkWindowEnd || '',
-                    windowSource: wine.windowSource || '',
-                    location: wine.location || wine.storageLocation || '',
-                    purchaseDate: wine.purchaseDate || '',
-                    purchasePrice: wine.purchasePrice || '',
-                    currentValue: wine.currentValue || '',
-                    communityScore: wine.communityScore || '',
-                    communityNotes: wine.communityNotes || '',
-                    personalScore: wine.personalScore || '',
-                    tastingNotes: wine.tastingNotes || '',
-                    personalNotes: wine.personalNotes || '',
-                    foodPairings: wine.foodPairings || '',
-                    photoUrl: wine.photoUrl || '',
-                    iWine: wine.iWine || '',
-                    dateAdded: wine.dateAdded || ''
+                    size: txt(wine.size),
+                    drinkFrom: txt(wine.drinkFrom || wine.drinkWindowStart),
+                    drinkTo: txt(wine.drinkTo || wine.drinkWindowEnd),
+                    windowSource: txt(wine.windowSource),
+                    location: txt(wine.location || wine.storageLocation),
+                    purchaseDate: txt(wine.purchaseDate),
+                    purchasePrice: txt(wine.purchasePrice),
+                    currentValue: txt(wine.currentValue),
+                    communityScore: txt(wine.communityScore),
+                    communityNotes: txt(wine.communityNotes),
+                    personalScore: txt(wine.personalScore),
+                    tastingNotes: txt(wine.tastingNotes),
+                    personalNotes: txt(wine.personalNotes),
+                    foodPairings: txt(wine.foodPairings),
+                    photoUrl: txt(wine.photoUrl),
+                    iWine: txt(wine.iWine),
+                    dateAdded: txt(wine.dateAdded)
                 };
             } catch (error) {
                 console.error('Error normalizing wine:', error, wine);
@@ -2217,7 +2228,7 @@
 
         function storageOptionsHtml() {
             const seen = new Set();
-            allWines.forEach(w => { const l = (w.location || '').trim(); if (l) seen.add(l); });
+            allWines.forEach(w => { const l = txt(w.location).trim(); if (l) seen.add(l); });
             return Array.from(seen).sort().map(l => `<option value="${esc(l)}">`).join('');
         }
 
