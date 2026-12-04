@@ -960,7 +960,7 @@
             <div class="header-top">
                 <h1 ondblclick="openOverview()" title="Double-click for the cellar overview">Tracy's Wine Stash</h1>
                 <div class="header-tools">
-                    <button class="theme-toggle" onclick="toggleTheme()" title="Switch colour theme">Theme: Charcoal</button>
+                    <button class="theme-toggle" onclick="toggleTheme()" title="Switch colour theme">Theme: Dark</button>
                     <div class="menu-wrap">
                         <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" onclick="toggleMenu(event)">&#8942;</button>
                         <div class="menu-list" id="menuList" role="menu" hidden>
@@ -1434,7 +1434,7 @@
         function updateThemeButton() {
             const btn = document.querySelector('.theme-toggle');
             const isSand = document.documentElement.getAttribute('data-theme') === 'sand';
-            if (btn) btn.textContent = isSand ? 'Theme: Sand' : 'Theme: Charcoal';
+            if (btn) btn.textContent = isSand ? 'Theme: Light' : 'Theme: Dark';
         }
 
         // Load saved theme
