@@ -657,6 +657,7 @@
         @media (max-width: 768px) { .scan-grid { grid-template-columns: 1fr; } }
 
         /* ===== DESIGN REFRESH ===== */
+        .site-footer { text-align: center; color: var(--text-muted); font-size: 12px; padding: 24px 0 8px; }
         .header-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
         .header-tools .btn { padding: 10px 16px; }
         .header-tools .theme-toggle { width: 44px; height: 44px; padding: 0; font-size: 20px; line-height: 1; }
@@ -704,6 +705,9 @@
         .drink-tag.last { background: rgba(255, 152, 0, 0.18); color: #ffb74d; border-color: rgba(255, 152, 0, 0.4); }
         .drink-tag.notyet { background: rgba(135, 206, 235, 0.15); color: #87ceeb; border-color: rgba(135, 206, 235, 0.35); }
         .drink-tag.past { background: rgba(255, 107, 107, 0.15); color: #ff8a8a; border-color: rgba(255, 107, 107, 0.4); }
+
+        .drink-tag.research { background: rgba(201, 169, 97, 0.15); color: var(--accent-primary); border-color: var(--accent-primary); }
+        .drink-tag.research.review { background: var(--accent-primary); color: var(--card-bg); }
 
         @media (max-width: 768px) {
             .container { padding: 10px 10px 90px; }
@@ -1037,6 +1041,9 @@
         <div id="wineGrid" class="wine-grid">
             <div class="loading">Loading wines...</div>
         </div>
+
+        <!-- The time below is when this version of the page was uploaded. Update data-built on every push. -->
+        <footer class="site-footer">Page last updated <time id="buildStamp" data-built="2026-12-04T05:39:00Z">2026-12-04T05:39:00Z</time></footer>
     </div>
 
     <!-- Add Wine Modal -->
@@ -1409,6 +1416,7 @@
                     foodPairings: txt(wine.foodPairings),
                     photoUrl: txt(wine.photoUrl),
                     iWine: txt(wine.iWine),
+                    researchStatus: txt(wine.researchStatus),
                     dateAdded: txt(wine.dateAdded)
                 };
             } catch (error) {
@@ -1453,6 +1461,12 @@
                 document.documentElement.setAttribute('data-theme', savedTheme);
             }
             updateThemeButton();
+            // Show the upload time in the viewer's own time zone
+            const stampEl = document.getElementById('buildStamp');
+            if (stampEl) {
+                const d = new Date(stampEl.dataset.built);
+                if (!isNaN(d)) stampEl.textContent = d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+            }
             // On a phone, start with summary and extra filters folded away so the wines show first
             if (window.matchMedia('(max-width: 768px)').matches) {
                 ['filtersPanel'].forEach(id => { const el = document.getElementById(id); if (el) el.open = false; });
@@ -1810,6 +1824,7 @@
                                     <span class="wine-type-badge ${esc((wine.wineType || '').toLowerCase().replace(/[^a-z]/g,''))}">${esc(wine.wineType)}</span>
                                     ${esc(wine.vintage) || ''} ${wine.varietal ? '| ' + esc(wine.varietal) : ''}
                                     ${drinkTagHtml(wine)}
+                                    ${researchTagHtml(wine)}
                                     ${score ? `<span class="wine-score-badge" title="${scoreLabel ? 'Community score (no professional score available)' : 'Professional score'}">${score}${scoreLabel}</span>` : ''}
                                 </div>
                             </div>
@@ -1947,6 +1962,7 @@
                                 ${isExpanded ? 'Less' : 'More'}
                             </button>
                             <button class="btn btn-secondary" onclick="window.openEditModal('${wineId}')">Edit</button>
+                            ${wine.researchStatus === 'needs review' ? `<button class="btn btn-secondary" onclick="window.markResearchReviewed('${wineId}')">Mark reviewed</button>` : ''}
                             <button class="btn btn-secondary" onclick="window.deleteWine('${wineId}')">Delete</button>
                         </div>
                     </div>
@@ -1965,6 +1981,24 @@
             if (to && year === to) return '<span class="drink-tag last">Last year</span>';
             return '<span class="drink-tag ready">Ready now</span>';
         }
+
+        // Research status tag: "Needs research" (waiting for the weekly run) or "Review research"
+        function researchTagHtml(w) {
+            const st = w.researchStatus;
+            if (st === 'needs research') return '<span class="drink-tag research" title="Waiting for the weekly research run">Needs research</span>';
+            if (st === 'needs review') return '<span class="drink-tag research review" title="Researched. Check it, then mark it reviewed.">Review research</span>';
+            return '';
+        }
+
+        async function markResearchReviewed(wineId) {
+            try {
+                await apiPost({ action: 'update', id: wineId, wine: { researchStatus: 'researched' } });
+                await loadWines();
+            } catch (e) {
+                alert('Could not update: ' + e.message);
+            }
+        }
+        window.markResearchReviewed = markResearchReviewed;
 
         function toggleExpand(wineId) {
             console.log('toggleExpand called with ID:', wineId);
@@ -2103,7 +2137,7 @@
             }
             if (data.error) {
                 if (/Invalid action/i.test(data.error)) {
-                    throw new Error('Your Google script has not been updated for scanning yet. Paste the new Code.gs and ResearchRules.gs into Apps Script and redeploy.');
+                    throw new Error('Your Google script has not been updated for scanning yet. Paste the new Code.gs into Apps Script, run addMissingColumns, and redeploy.');
                 }
                 throw new Error(data.error);
             }
@@ -2192,38 +2226,12 @@
                     return;
                 }
                 scanResult = result;
-                const total = result.wines.length;
-                let stopResearch = '';
-                for (let i = 0; i < total; i++) {
-                    const w = result.wines[i];
-                    w._tags = [];
-                    w._ai = {};
-                    if (stopResearch) { w._tags.push('Research: skipped (' + stopResearch + ').'); continue; }
-                    setScanStatus('Researching wine ' + (i + 1) + ' of ' + total + ': ' + w.wineName + '...');
-                    try {
-                        applyResearch(w, await apiPost({ action: 'research', wine: w }));
-                    } catch (e) {
-                        w._tags.push('Research failed (' + e.message + '). Fields left blank.');
-                        if (/limit/i.test(e.message)) stopResearch = 'daily limit reached';
-                    }
-                }
                 setScanStatus('');
                 renderScanReview();
             } catch (e) {
                 setScanStatus(e.message, true);
             }
             btn.disabled = false;
-        }
-
-        // Research only fills blanks. Anything read from the image stays as read.
-        function applyResearch(w, r) {
-            w._tags = r.tags || [];
-            ['type', 'country', 'region', 'subRegion', 'appellation', 'varietal'].forEach(k => {
-                if (!w[k] && r[k]) { w[k] = r[k]; w._ai[k] = true; }
-            });
-            ['drinkWindowStart', 'drinkWindowEnd', 'windowSource', 'tastingNotes', 'foodPairings'].forEach(k => {
-                if (r[k] !== undefined && r[k] !== '') { w[k] = r[k]; w._ai[k] = true; }
-            });
         }
 
         function storageOptionsHtml() {
@@ -2297,8 +2305,8 @@
 
         function fieldHtml(w, key, label, opts) {
             opts = opts || {};
-            const ai = w._ai[key] ? ' ai' : '';
-            const title = w._ai[key] ? ' title="Filled by AI research. Please check it."' : '';
+            const ai = '';
+            const title = '';
             const val = w[key] === undefined || w[key] === null ? '' : w[key];
             const cls = 'scan-field' + (opts.wide ? ' wide' : '');
             if (opts.type === 'select') {
@@ -2318,7 +2326,7 @@
             wines.forEach((w, i) => { w._photo = planPhoto(w, i); });
             review.innerHTML = `
                 <h3 class="scan-title">Check ${wines.length} wine${wines.length > 1 ? 's' : ''} before saving</h3>
-                <p class="scan-help">Dashed boxes were filled by AI research from Google Search. They are not page-verified, so please check them. Anything blank was not found. Professional scores are not researched here.</p>
+                <p class="scan-help">Only what could be read from your image or note is filled in. The drink window, tasting notes, pairings and scores are added later by the weekly research run. Until then the wine shows a "Needs research" tag.</p>
                 ${wines.map((w, i) => `
                 <div class="scan-card" data-i="${i}">
                     <div class="scan-card-head">
@@ -2368,13 +2376,13 @@
         }
 
         function composeNotes(w) {
-            const lines = (w._tags || []).slice();
+            const lines = [];
             if (w.vivinoRating) {
                 lines.push(w.vivinoRatingsCount >= 50
                     ? 'Community: Vivino ' + w.vivinoRating + ' (' + w.vivinoRatingsCount + ' ratings) seen on your screenshot; community score only set if you chose a wine style.'
                     : 'Community: blank - Vivino shows under 50 ratings.');
             }
-            lines.push('Added by scan on ' + new Date().toISOString().split('T')[0] + '.');
+            lines.push('Added by scan on ' + new Date().toISOString().split('T')[0] + '. Research: pending.');
             return lines.join(' ');
         }
 
@@ -2428,7 +2436,7 @@
                             region: val(card, 'region'), appellation: val(card, 'appellation'), quantity: qty,
                             storageLocation: val(card, 'storageLocation'),
                             drinkWindowStart: val(card, 'drinkWindowStart'), drinkWindowEnd: val(card, 'drinkWindowEnd'),
-                            windowSource: val(card, 'drinkWindowStart') && w.windowSource && w._ai.drinkWindowStart ? w.windowSource : '',
+                            researchStatus: 'needs research',
                             communityScore: val(card, 'communityScore'), tastingNotes: val(card, 'tastingNotes'),
                             foodPairings: val(card, 'foodPairings'), personalNotes: val(card, 'personalNotes'),
                             purchasePrice: val(card, 'purchasePrice'), purchaseDate: val(card, 'purchaseDate'),

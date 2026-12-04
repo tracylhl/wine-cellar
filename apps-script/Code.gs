@@ -3,21 +3,25 @@
  * ============================================================
  * REST API for the wine cellar Google Sheet, plus the AI Sommelier chat proxy.
  *
- * HOW TO USE THESE FILES (this folder has TWO script files: Code.gs and ResearchRules.gs)
+ * HOW TO USE THIS FILE
  * 1. Open your Google Sheet > Extensions > Apps Script.
- * 2. Make sure the project has two files. Paste this file into Code.gs. Add a file
- *    (+ > Script) named ResearchRules and paste ResearchRules.gs into it. Save.
+ * 2. Paste this file into Code.gs. If you added a ResearchRules file earlier, you can
+ *    delete it (research is no longer done in this script). Save.
  * 3. Project Settings (gear icon) > Script properties > Add script property:
  *      Name:  GEMINI_API_KEY      Value: your key
- *    The key lives ONLY there. Never paste it into these files or into GitHub.
- * 4. Run `addMissingColumns` once (adds the photoUrl column to your existing sheet).
+ *    The key lives ONLY there. Never paste it into this file or into GitHub.
+ *    Optional: add RESEARCH_TOKEN (any long random text). If it exists, the weekly
+ *    research task must send the same text to write results. Leave it out for no token.
+ * 4. Run `addMissingColumns` once (adds photoUrl and researchStatus to your sheet).
  * 5. Run `installQuarterlyBackup` once (sets up the backup, see below).
  *    Google asks you to approve Drive access. Photos use the same approval.
  * 6. Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.
  *    Execute as: Me. Who has access: Anyone. (The web address stays the same.)
  *
- * ACTIONS (see API.md for details): getAll, getById (GET); add, update, delete, consume,
- * addQuantity, chat, scan, research, savePhoto (POST). scan and research never write wines.
+ * ACTIONS (see API.md): getAll, getById, pending (GET); add, update, delete, consume,
+ * addQuantity, chat, scan, applyResearch, savePhoto (POST). scan never writes wines.
+ * Research is NOT done here: the scan marks new wines "needs research" and a weekly
+ * Claude task fills them in using applyResearch.
  *
  * NOTE: This version has NOT been run against your real Sheet by Claude. Test it
  * on a copy of the Sheet first, or check the first few actions in the app.
@@ -27,7 +31,6 @@
 const SHEET_NAME = 'WineCellar';
 const CHAT_DAILY_LIMIT = 100;   // AI chat messages per day. Change as you like.
 const SCAN_DAILY_LIMIT = 30;    // Photo/invoice scans per day.
-const RESEARCH_DAILY_LIMIT = 200; // Per-wine research lookups per day (an invoice of 10 wines = 10).
 const PHOTO_DAILY_LIMIT = 100;  // Photos saved to Drive per day.
 const GEMINI_MODEL = 'gemini-2.5-flash';
 const PHOTO_FOLDER_NAME = 'Wine Cellar Photos';
@@ -43,7 +46,7 @@ const HEADERS = [
   'purchasePrice', 'currentValue', 'drinkWindowStart', 'drinkWindowEnd',
   'windowSource', 'communityScore', 'communityNotes', 'personalScore',
   'personalNotes', 'tastingNotes', 'foodPairings', 'storageLocation', 'iWine',
-  'dateAdded', 'photoUrl'
+  'dateAdded', 'photoUrl', 'researchStatus'
 ];
 
 function getGeminiKey_() {
@@ -65,6 +68,8 @@ function doGet(e) {
         return getAllWines(callback);
       case 'getById':
         return getWineById(e.parameter.id);
+      case 'pending':
+        return getPendingResearch();
       default:
         return createResponse({ error: 'Invalid action' }, 400);
     }
@@ -90,8 +95,8 @@ function doPost(e) {
         return handleChat(data.systemPrompt, data.messages);
       case 'scan':
         return scanImages(data.images, data.note);
-      case 'research':
-        return researchWine(data.wine);
+      case 'applyResearch':
+        return applyResearch(data);
       case 'savePhoto':
         return savePhoto(data.image, data.name);
       case 'addQuantity':
@@ -376,111 +381,6 @@ function normalizeScan_(parsed, imageCount) {
   return { images: images, wines: wines };
 }
 
-/**
- * Step 2 (one wine at a time): research with Google Search.
- * Fills ONLY: drinking window, tasting notes, food pairings and missing basics.
- * It never produces critic scores. Every value comes back with its basis so the
- * page can show it for review. Blank when not supported by a source.
- */
-function researchWine(wine) {
-  try {
-    if (!wine || !str_(wine.wineName)) return createResponse({ error: 'No wine to research.' });
-    if (!takeDailyAllowance_('research', RESEARCH_DAILY_LIMIT)) {
-      return createResponse({ error: 'Daily research limit reached (' + RESEARCH_DAILY_LIMIT + '). It resets tomorrow.' });
-    }
-    const w = {
-      wineName: str_(wine.wineName, 150), producer: str_(wine.producer, 150), vintage: str_(wine.vintage, 4),
-      type: str_(wine.type, 20), designation: str_(wine.designation, 100), country: str_(wine.country, 80),
-      region: str_(wine.region, 100), appellation: str_(wine.appellation, 100), varietal: str_(wine.varietal, 150)
-    };
-    const isNV = w.vintage === 'NV' || !/^(19|20)\d{2}$/.test(w.vintage);
-
-    const prompt =
-      'Research this exact wine using Google Search and return ONE JSON object, nothing else.\n' +
-      'WINE: ' + JSON.stringify(w) + '\n' +
-      'Today is ' + Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd') + '.\n' +
-      researchRulesPrompt_() + '\n' +
-      'JSON keys: drinkWindowStart, drinkWindowEnd, windowBasis, windowBy, otherWindows, tastingNotes, tastingBy, foodPairings, pairingBasis, type, country, region, subRegion, appellation, varietal.';
-
-    const res = callGemini_({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      tools: [{ google_search: {} }],
-      generationConfig: { temperature: 0.1, maxOutputTokens: 2048 }
-    });
-    if (!res.ok) return createResponse({ error: res.error });
-
-    const cand = res.data.candidates && res.data.candidates[0];
-    const chunks = (cand && cand.groundingMetadata && cand.groundingMetadata.groundingChunks) || [];
-    const hosts = [];
-    chunks.forEach(function (c) {
-      const t = c && c.web && c.web.title ? String(c.web.title) : '';
-      if (t && hosts.indexOf(t) === -1 && hosts.length < 4) hosts.push(t.substring(0, 60));
-    });
-    const grounded = hosts.length > 0;
-    const r = parseJsonLoose_(geminiText_(res.data)) || {};
-    return createResponse(buildResearch_(r, w, isNV, grounded, hosts));
-  } catch (err) {
-    return createResponse({ error: 'Research error: ' + err.message });
-  }
-}
-
-/** Apply the rules in code, so a bad AI answer cannot slip through. */
-function buildResearch_(r, w, isNV, grounded, hosts) {
-  const out = { tags: [] };
-  const vint = isNV ? 0 : parseInt(w.vintage, 10);
-
-  // --- drinking window: producer/critic via search (needs a source), then regional table, else blank
-  let start = int_(r.drinkWindowStart, 1900, 2200);
-  let end = int_(r.drinkWindowEnd, 1900, 2200);
-  const basisOk = (r.windowBasis === 'producer' || r.windowBasis === 'critic');
-  const sane = start !== '' && end !== '' && start <= end && (isNV || (start >= vint && end <= vint + 100));
-  if (grounded && basisOk && sane) {
-    out.drinkWindowStart = start;
-    out.drinkWindowEnd = end;
-    const by = r.windowBasis === 'producer' ? 'producer' : str_(r.windowBy, 60) || 'critic';
-    out.windowSource = 'Google Search (' + by + '): ' + hosts.join('; ');
-    out.tags.push('Window ' + start + '-' + end + ': G (' + by + ' via Google Search; not page-verified). Sites: ' + hosts.join('; ') + '.');
-    if (str_(r.otherWindows, 200)) out.tags.push('Other windows: ' + str_(r.otherWindows, 200) + '.');
-  } else {
-    const est = isNV ? null : estimateWindow_(w, vint);
-    if (est) {
-      out.drinkWindowStart = est.start;
-      out.drinkWindowEnd = est.end;
-      out.windowSource = 'Estimated from regional table (' + est.rule + ')';
-      out.tags.push('Window ' + est.start + '-' + est.end + ': E (estimated from regional table: ' + est.rule + ').');
-    } else {
-      out.tags.push('Window: U (no source found and no regional table match; left blank).');
-    }
-  }
-
-  // --- tasting notes: only with a named source and grounding
-  const notes = str_(r.tastingNotes, 700);
-  if (grounded && notes && str_(r.tastingBy, 80)) {
-    out.tastingNotes = notes;
-    out.tags.push('Tasting notes: paraphrased from ' + str_(r.tastingBy, 80) + ' (via Google Search; not page-verified).');
-  } else {
-    out.tags.push('Tasting notes: U (no attributable note found; left blank).');
-  }
-
-  // --- food pairings
-  const food = str_(r.foodPairings, 300).replace(/,/g, ';');
-  if (food) {
-    out.foodPairings = food;
-    out.tags.push(r.pairingBasis === 'stated' ? 'Pairings: stated by producer or critic (via Google Search).' : 'Pairings: E (estimated from style).');
-  }
-
-  // --- gap fills (only when a source was found)
-  if (grounded) {
-    ['type', 'country', 'region', 'subRegion', 'appellation', 'varietal'].forEach(function (k) {
-      const v = str_(r[k], 100);
-      if (v && !(k === 'type' && ['Red', 'White', 'Rosé', 'Sparkling', 'Fortified', 'Dessert'].indexOf(v) === -1)) out[k] = v;
-    });
-  }
-  out.tags.push('Professional score: U (not researched in the app).');
-  out.sources = hosts;
-  return out;
-}
-
 /** Save a photo to the Drive folder. Returns a link the page can show. */
 function savePhoto(image, name) {
   try {
@@ -498,6 +398,83 @@ function savePhoto(image, name) {
     return createResponse({ success: true, url: 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w800' });
   } catch (err) {
     return createResponse({ error: 'Photo error: ' + err.message });
+  }
+}
+
+
+/** Wines waiting for research (status "needs research"): the facts a researcher needs. */
+function getPendingResearch() {
+  const keep = ['id', 'wineName', 'producer', 'vintage', 'type', 'designation', 'varietal', 'country', 'region',
+    'subRegion', 'appellation', 'size', 'storageLocation', 'personalNotes', 'dateAdded'];
+  const list = readAllWines_().filter(function (w) { return String(w.researchStatus) === 'needs research'; })
+    .map(function (w) {
+      const o = {};
+      keep.forEach(function (k) { o[k] = w[k] === undefined ? '' : w[k]; });
+      return o;
+    });
+  return createResponse({ wines: list });
+}
+
+/**
+ * Narrow write for the weekly research task. It can ONLY:
+ *  - touch a wine whose researchStatus is "needs research"
+ *  - fill fields that are still blank (never overwrite what Tracy typed or scanned)
+ *  - add text to personalNotes (appended, never replaced)
+ *  - set researchStatus to "needs review" (default) or "researched"
+ * It cannot change quantities, delete, or touch any other wine.
+ * Send: {action:'applyResearch', id, fields:{...}, notes:'text to append', status?, token?}
+ */
+function applyResearch(data) {
+  const props = PropertiesService.getScriptProperties();
+  const required = props.getProperty('RESEARCH_TOKEN');
+  if (required && data.token !== required) return createResponse({ error: 'Not allowed.' }, 403);
+  const fields = data.fields || {};
+  const status = data.status === 'researched' ? 'researched' : 'needs review';
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = getSheet();
+    const rows = sheet.getDataRange().getValues();
+    const headers = rows[0];
+    const col = function (name) { return headers.indexOf(name); };
+    if (col('researchStatus') === -1) return createResponse({ error: 'Run addMissingColumns first (no researchStatus column).' });
+    for (let i = 1; i < rows.length; i++) {
+      if (rows[i][0] != data.id) continue;
+      if (String(rows[i][col('researchStatus')]) !== 'needs research') {
+        return createResponse({ error: 'That wine is not waiting for research.' }, 409);
+      }
+      const filled = [], skipped = [];
+      const years = ['drinkWindowStart', 'drinkWindowEnd'];
+      const scores = ['personalScore', 'communityScore'];
+      const texts = ['windowSource', 'tastingNotes', 'foodPairings', 'region', 'subRegion', 'country', 'appellation', 'varietal', 'type'];
+      Object.keys(fields).forEach(function (k) {
+        const c = col(k);
+        let v = '';
+        if (years.indexOf(k) !== -1) v = int_(fields[k], 1900, 2200);
+        else if (scores.indexOf(k) !== -1) v = num_(fields[k], 0, 100);
+        else if (texts.indexOf(k) !== -1) v = str_(fields[k], 1500);
+        else { skipped.push(k + ' (not allowed)'); return; }
+        if (c === -1 || v === '') { skipped.push(k + ' (empty or invalid)'); return; }
+        if (String(rows[i][c]) !== '') { skipped.push(k + ' (already has a value)'); return; }
+        sheet.getRange(i + 1, c + 1).setValue(v);
+        filled.push(k);
+      });
+      const add = str_(data.notes, 3000);
+      if (add) {
+        const nc = col('personalNotes');
+        if (nc !== -1) {
+          const old = String(rows[i][nc] || '');
+          sheet.getRange(i + 1, nc + 1).setValue(old ? old + ' ' + add : add);
+          filled.push('personalNotes (appended)');
+        }
+      }
+      sheet.getRange(i + 1, col('researchStatus') + 1).setValue(status);
+      return createResponse({ success: true, filled: filled, skipped: skipped, status: status });
+    }
+    return createResponse({ error: 'Wine not found' }, 404);
+  } finally {
+    lock.releaseLock();
   }
 }
 
