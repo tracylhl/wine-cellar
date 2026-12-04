@@ -16,7 +16,7 @@
             --card-bg: #1a1a1a;
             --text-primary: #e8e4df;
             --text-secondary: #c4b5a0;
-            --text-muted: #8e7f6f;
+            --text-muted: #b0a291;
             --accent-primary: #c9a961;
             --accent-dark: #a68a4d;
             --accent-light: #d4bb7a;
@@ -31,7 +31,7 @@
             --card-bg: #0f3d3a;
             --text-primary: #f5f1ed;
             --text-secondary: #d4bb7a;
-            --text-muted: #a68a4d;
+            --text-muted: #e0cf9f;
             --accent-primary: #c9a961;
             --accent-dark: #8e7f6f;
             --accent-light: #e8dcc5;
@@ -617,6 +617,63 @@
                 grid-template-columns: 1fr 1fr;
             }
         }
+
+        /* ===== DESIGN REFRESH ===== */
+        .collapsible > summary {
+            cursor: pointer;
+            color: var(--text-secondary);
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 10px 2px;
+            list-style: none;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .collapsible > summary::-webkit-details-marker { display: none; }
+        .collapsible > summary::before { content: '\25B8'; color: var(--accent-primary); transition: transform 0.2s; }
+        .collapsible[open] > summary::before { transform: rotate(90deg); }
+        .collapsible > summary:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; border-radius: 4px; }
+        .collapsible > summary:hover { color: var(--text-primary); }
+        .stats-grid > * { min-width: 0; }
+        #countryBreakdown { overflow-x: auto; }
+
+        /* Wine type colour edge on each card */
+        .wine-card { border-left: 4px solid var(--border); }
+        .wine-card.type-red { border-left-color: #c0392b; }
+        .wine-card.type-white { border-left-color: #e0c24a; }
+        .wine-card.type-rose { border-left-color: #e58fa0; }
+        .wine-card.type-sparkling { border-left-color: #87ceeb; }
+        .wine-card.type-fortified, .wine-card.type-dessert { border-left-color: #da70d6; }
+
+        /* Drink-window tag */
+        .drink-tag {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 8px;
+            border: 1px solid transparent;
+        }
+        .drink-tag.ready { background: rgba(76, 175, 80, 0.18); color: #7bd88f; border-color: rgba(76, 175, 80, 0.4); }
+        .drink-tag.last { background: rgba(255, 152, 0, 0.18); color: #ffb74d; border-color: rgba(255, 152, 0, 0.4); }
+        .drink-tag.notyet { background: rgba(135, 206, 235, 0.15); color: #87ceeb; border-color: rgba(135, 206, 235, 0.35); }
+        .drink-tag.past { background: rgba(255, 107, 107, 0.15); color: #ff8a8a; border-color: rgba(255, 107, 107, 0.4); }
+
+        @media (max-width: 768px) {
+            .container { padding: 10px 10px 90px; }
+            .header { padding: 16px; }
+            .header-top { margin-bottom: 8px; gap: 8px; }
+            .header h1 { line-height: 1.15; }
+            .stats-table { padding: 12px; }
+            .wine-card { padding: 16px; }
+            .btn, .theme-toggle, .controls-row input, .controls-row select, .filter-section select { min-height: 44px; }
+            .header-actions { gap: 8px; }
+        }
+
         /* ===== AI SOMMELIER CHATBOT ===== */
         .chat-fab {
             position: fixed;
@@ -856,9 +913,11 @@
         <div class="header">
             <div class="header-top">
                 <h1>Tracy's Wine Stash</h1>
-                <button class="theme-toggle" onclick="toggleTheme()">Toggle Theme</button>
+                <button class="theme-toggle" onclick="toggleTheme()" title="Switch colour theme">Theme: Charcoal</button>
             </div>
             
+            <details class="collapsible" id="summaryPanel" open>
+            <summary>Overview</summary>
             <div class="stats-table" id="statsTable">
                 <div class="stats-grid">
                     <div class="stat-card">
@@ -895,6 +954,7 @@
                     </div>
                 </div>
             </div>
+            </details>
             
             <div class="header-actions">
                 <button class="btn" onclick="openAddModal()">Add Wine</button>
@@ -916,6 +976,8 @@
                     </select>
                 </div>
                 
+                <details class="collapsible" id="filtersPanel" open>
+                <summary>More filters</summary>
                 <div class="filter-section">
                     <select id="grapeFilter" onchange="filterWines()">
                         <option value="">All Grapes</option>
@@ -964,6 +1026,7 @@
                         <label for="foodCheese">Cheese</label>
                     </div>
                 </div>
+                </details>
             </div>
         </div>
         
@@ -1279,6 +1342,13 @@
             const newTheme = currentTheme === 'emerald' ? '' : 'emerald';
             root.setAttribute('data-theme', newTheme);
             localStorage.setItem('theme', newTheme);
+            updateThemeButton();
+        }
+
+        function updateThemeButton() {
+            const btn = document.querySelector('.theme-toggle');
+            const isEmerald = document.documentElement.getAttribute('data-theme') === 'emerald';
+            if (btn) btn.textContent = isEmerald ? 'Theme: Emerald' : 'Theme: Charcoal';
         }
 
         // Load saved theme
@@ -1286,6 +1356,11 @@
             const savedTheme = localStorage.getItem('theme');
             if (savedTheme) {
                 document.documentElement.setAttribute('data-theme', savedTheme);
+            }
+            updateThemeButton();
+            // On a phone, start with summary and extra filters folded away so the wines show first
+            if (window.matchMedia('(max-width: 768px)').matches) {
+                ['summaryPanel', 'filtersPanel'].forEach(id => { const el = document.getElementById(id); if (el) el.open = false; });
             }
             loadWines();
         });
@@ -1627,7 +1702,7 @@
                 const scoreLabel = rawScore ? (rawProfScore ? '' : '*') : '';
                 
                 return `
-                    <div class="wine-card ${isExpanded ? 'expanded' : ''}" id="card-${wineId}">
+                    <div class="wine-card type-${esc((wine.wineType || '').toLowerCase().replace(/[^a-z]/g,''))} ${isExpanded ? 'expanded' : ''}" id="card-${wineId}">
                         <div class="wine-header">
                             ${photoUrl ? 
                                 `<img src="${esc(photoUrl)}" alt="${esc(wine.wineName) || 'Wine'}" class="wine-image" onerror="this.style.display='none'">` :
@@ -1639,6 +1714,7 @@
                                 <div class="wine-meta">
                                     <span class="wine-type-badge ${esc((wine.wineType || '').toLowerCase().replace(/[^a-z]/g,''))}">${esc(wine.wineType)}</span>
                                     ${esc(wine.vintage) || ''} ${wine.varietal ? '| ' + esc(wine.varietal) : ''}
+                                    ${drinkTagHtml(wine)}
                                     ${score ? `<span class="wine-score-badge" title="${scoreLabel ? 'Community score (no professional score available)' : 'Professional score'}">${score}${scoreLabel}</span>` : ''}
                                 </div>
                             </div>
@@ -1781,6 +1857,18 @@
                     </div>
                 `;
             }).join('');
+        }
+
+        // Small tag from the drink-window years (same rule the chat uses)
+        function drinkTagHtml(w) {
+            const year = new Date().getFullYear();
+            const from = parseInt(w.drinkFrom), to = parseInt(w.drinkTo);
+            if (!from && !to) return '';
+            if (parseInt(w.quantity) <= 0) return '';
+            if (from && year < from) return '<span class="drink-tag notyet">Not yet</span>';
+            if (to && year > to) return '<span class="drink-tag past">Past window</span>';
+            if (to && year === to) return '<span class="drink-tag last">Last year</span>';
+            return '<span class="drink-tag ready">Ready now</span>';
         }
 
         function toggleExpand(wineId) {
