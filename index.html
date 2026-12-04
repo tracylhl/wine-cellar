@@ -912,52 +912,15 @@
     <div class="container">
         <div class="header">
             <div class="header-top">
-                <h1>Tracy's Wine Stash</h1>
+                <h1 ondblclick="openOverview()" title="Double-click for the cellar overview">Tracy's Wine Stash</h1>
                 <button class="theme-toggle" onclick="toggleTheme()" title="Switch colour theme">Theme: Charcoal</button>
             </div>
             
-            <details class="collapsible" id="summaryPanel" open>
-            <summary>Overview</summary>
-            <div class="stats-table" id="statsTable">
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <div class="stat-label">Collection Summary</div>
-                        <div class="stat-row">
-                            <span class="stat-row-label">Total Wines</span>
-                            <div>
-                                <div class="stat-row-value" id="totalWines">0</div>
-                                <div class="stat-row-sub" id="wineTypeBreakdown"></div>
-                            </div>
-                        </div>
-                        <div class="stat-row">
-                            <span class="stat-row-label">Total Bottles</span>
-                            <div class="stat-row-value" id="totalBottles">0</div>
-                        </div>
-                        <div class="stat-row">
-                            <span class="stat-row-label">Avg Score</span>
-                            <div>
-                                <div class="stat-row-value" id="averageScore">N/A</div>
-                                <div class="stat-row-sub" id="scoreBreakdown"></div>
-                            </div>
-                        </div>
-                        <div class="stat-row">
-                            <span class="stat-row-label">Total Value</span>
-                            <div>
-                                <div class="stat-row-value" id="totalValue">$0</div>
-                                <div class="stat-row-sub" id="valueBreakdown"></div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-label">By Country & Type</div>
-                        <div id="countryBreakdown"></div>
-                    </div>
-                </div>
-            </div>
-            </details>
+
             
             <div class="header-actions">
                 <button class="btn" onclick="openAddModal()">Add Wine</button>
+                <button class="btn btn-secondary" onclick="openOverview()">Overview</button>
                 <button class="btn btn-secondary" onclick="openCsvModal()">Import CSV</button>
                 <button class="btn btn-secondary" onclick="exportCsv()">Export CSV</button>
             </div>
@@ -1234,6 +1197,56 @@
     </div>
 
     <!-- CSV Import Modal -->
+    <div id="overviewModal" class="modal" onclick="if(event.target===this) closeOverview()">
+        <div class="modal-content" style="max-width: 1000px;">
+            <div class="modal-header">
+                <h2>Cellar Overview</h2>
+                <button class="modal-close" onclick="closeOverview()" aria-label="Close overview">&times;</button>
+            </div>
+            <div class="modal-body">
+            
+            
+            <div class="stats-table" id="statsTable">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Collection Summary</div>
+                        <div class="stat-row">
+                            <span class="stat-row-label">Total Wines</span>
+                            <div>
+                                <div class="stat-row-value" id="totalWines">0</div>
+                                <div class="stat-row-sub" id="wineTypeBreakdown"></div>
+                            </div>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-row-label">Total Bottles</span>
+                            <div class="stat-row-value" id="totalBottles">0</div>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-row-label">Avg Score</span>
+                            <div>
+                                <div class="stat-row-value" id="averageScore">N/A</div>
+                                <div class="stat-row-sub" id="scoreBreakdown"></div>
+                            </div>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-row-label">Total Value</span>
+                            <div>
+                                <div class="stat-row-value" id="totalValue">$0</div>
+                                <div class="stat-row-sub" id="valueBreakdown"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">By Country & Type</div>
+                        <div id="countryBreakdown"></div>
+                    </div>
+                </div>
+            </div>
+            
+            </div>
+        </div>
+    </div>
+
     <div id="csvModal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
@@ -1360,7 +1373,7 @@
             updateThemeButton();
             // On a phone, start with summary and extra filters folded away so the wines show first
             if (window.matchMedia('(max-width: 768px)').matches) {
-                ['summaryPanel', 'filtersPanel'].forEach(id => { const el = document.getElementById(id); if (el) el.open = false; });
+                ['filtersPanel'].forEach(id => { const el = document.getElementById(id); if (el) el.open = false; });
             }
             loadWines();
         });
@@ -1959,6 +1972,12 @@
         function closeEditModal() {
             document.getElementById('editModal').classList.remove('active');
         }
+
+        function openOverview() { document.getElementById('overviewModal').classList.add('active'); }
+        function closeOverview() { document.getElementById('overviewModal').classList.remove('active'); }
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeOverview(); });
+        window.openOverview = openOverview;
+        window.closeOverview = closeOverview;
 
         function openCsvModal() {
             document.getElementById('csvModal').classList.add('active');
