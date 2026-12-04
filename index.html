@@ -621,6 +621,41 @@
             }
         }
 
+
+        /* ===== SCAN ===== */
+        [hidden] { display: none !important; }
+        .add-tabs { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+        .add-tab { background: none; border: none; color: var(--text-secondary); font-family: 'Lato', sans-serif; font-size: 14px; font-weight: 600; padding: 12px 14px; min-height: 44px; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+        .add-tab.active { color: var(--accent-primary); border-bottom-color: var(--accent-primary); }
+        .scan-help { color: var(--text-secondary); font-size: 13px; margin: 0 0 14px; }
+        .scan-hint { color: var(--text-muted); font-size: 12px; margin-top: 4px; }
+        .scan-thumbs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+        .scan-thumb { position: relative; }
+        .scan-thumb img { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); display: block; }
+        .scan-thumb-x { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-primary); cursor: pointer; font-size: 16px; line-height: 1; }
+        .scan-status { margin-top: 12px; color: var(--text-secondary); font-size: 14px; min-height: 20px; }
+        .scan-error { color: #e57373; font-size: 13px; }
+        :root[data-theme="sand"] .scan-error { color: #9b1c1c; }
+        .scan-title { color: var(--accent-primary); font-family: 'Cormorant Garamond', serif; font-size: 24px; margin: 20px 0 6px; }
+        .scan-card { border: 1px solid var(--border); border-left: 4px solid var(--accent-primary); border-radius: 10px; padding: 14px; margin-bottom: 14px; background: var(--bg-secondary); }
+        .scan-card.skipped { opacity: 0.5; }
+        .scan-card.saved { border-left-color: #4caf50; }
+        .scan-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .scan-include { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-primary); }
+        .scan-status-tag { font-size: 12px; font-weight: 700; color: #4caf50; }
+        .scan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+        .scan-field { min-width: 0; }
+        .scan-field.wide { grid-column: 1 / -1; }
+        .scan-field label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 3px; }
+        .scan-field input, .scan-field select, .scan-field textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--card-bg); color: var(--text-primary); font-size: 14px; font-family: inherit; min-height: 40px; }
+        .scan-field .ai { border: 2px dashed var(--accent-primary); }
+        .scan-field input[type="checkbox"], .scan-include input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; accent-color: var(--accent-primary); }
+        .scan-photo label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: var(--text-primary); margin: 0; }
+        .scan-photo { display: flex; align-items: center; gap: 12px; }
+        .scan-photo img { width: 72px; height: 96px; object-fit: contain; border-radius: 6px; border: 1px solid var(--border); background: #fff; }
+        .scan-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; }
+        @media (max-width: 768px) { .scan-grid { grid-template-columns: 1fr; } }
+
         /* ===== DESIGN REFRESH ===== */
         .header-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
         .header-tools .btn { padding: 10px 16px; }
@@ -1006,12 +1041,33 @@
 
     <!-- Add Wine Modal -->
     <div id="addModal" class="modal">
-        <div class="modal-content">
+        <div class="modal-content" style="max-width: 780px;">
             <div class="modal-header">
                 <h2>Add Wine</h2>
                 <button class="modal-close" onclick="closeAddModal()">&times;</button>
             </div>
             <div class="modal-body">
+                <div class="add-tabs" role="tablist">
+                    <button type="button" class="add-tab active" id="tabScan" role="tab" onclick="showAddTab('scan')">Scan photo or invoice</button>
+                    <button type="button" class="add-tab" id="tabManual" role="tab" onclick="showAddTab('manual')">Type it in</button>
+                </div>
+                <div id="addScanPane">
+                    <p class="scan-help">Snap a bottle, or add a Vivino screenshot or a photo or screenshot of an invoice. Say how many bottles and where they are stored. You check everything before anything is saved.</p>
+                    <div class="form-group">
+                        <label for="scanFiles">Photo, screenshot or invoice (up to 4 images)</label>
+                        <input type="file" id="scanFiles" accept="image/*" multiple onchange="handleScanFiles(this)">
+                        <div id="scanThumbs" class="scan-thumbs"></div>
+                    </div>
+                    <div class="form-group">
+                        <label for="scanNote">Notes (optional)</label>
+                        <textarea id="scanNote" rows="2" placeholder="e.g. 2 bottles, Sea Avenue"></textarea>
+                    </div>
+                    <button type="button" class="btn" id="scanGoBtn" onclick="runScan()">Read it</button>
+                    <div id="scanStatus" class="scan-status" role="status" aria-live="polite"></div>
+                    <datalist id="storageList"></datalist>
+                    <div id="scanReview"></div>
+                </div>
+                <div id="addManualPane" hidden>
                 <div class="form-group">
                     <label>Wine Name *</label>
                     <input type="text" id="addWineName" required>
@@ -1030,6 +1086,7 @@
                         <option value="">Select type...</option>
                         <option value="Red">Red</option>
                         <option value="White">White</option>
+                        <option value="Rosé">Rosé</option>
                         <option value="Sparkling">Sparkling</option>
                         <option value="Fortified">Fortified</option>
                         <option value="Dessert">Dessert</option>
@@ -1095,8 +1152,10 @@
                     <label>Photo URL</label>
                     <input type="text" id="addPhotoUrl" placeholder="https://...">
                 </div>
+            
+                </div>
             </div>
-            <div class="modal-actions">
+            <div class="modal-actions" id="addManualActions" hidden>
                 <button class="btn btn-secondary" onclick="closeAddModal()">Cancel</button>
                 <button class="btn" onclick="addWine()">Add Wine</button>
             </div>
@@ -1129,6 +1188,7 @@
                     <select id="editWineType" required>
                         <option value="Red">Red</option>
                         <option value="White">White</option>
+                        <option value="Rosé">Rosé</option>
                         <option value="Sparkling">Sparkling</option>
                         <option value="Fortified">Fortified</option>
                         <option value="Dessert">Dessert</option>
@@ -1933,6 +1993,7 @@
         // Modal functions
         function openAddModal() {
             document.getElementById('addModal').classList.add('active');
+            showAddTab('scan');
         }
 
         function closeAddModal() {
@@ -1997,6 +2058,400 @@
         function closeCsvModal() {
             document.getElementById('csvModal').classList.remove('active');
             document.getElementById('csvData').value = '';
+        }
+
+        // ===== SCAN: photo / screenshot / invoice =====
+        const SCAN_MAX_IMAGES = 4;
+        const SCAN_TYPES = ['Red', 'White', 'Rosé', 'Sparkling', 'Fortified', 'Dessert'];
+        let scanImages = [];   // { name, base64, dataUrl, w, h }
+        let scanResult = null; // { images:[{index,sourceType}], wines:[...] }
+
+        function showAddTab(which) {
+            const scan = which === 'scan';
+            document.getElementById('addScanPane').hidden = !scan;
+            document.getElementById('addManualPane').hidden = scan;
+            document.getElementById('addManualActions').hidden = scan;
+            document.getElementById('tabScan').classList.toggle('active', scan);
+            document.getElementById('tabManual').classList.toggle('active', !scan);
+        }
+
+        function setScanStatus(text, isError) {
+            const el = document.getElementById('scanStatus');
+            el.textContent = text || '';
+            el.classList.toggle('scan-error', !!isError);
+        }
+
+        // Talk to the Apps Script. Returns the JSON or throws an Error with a plain message.
+        async function apiPost(payload) {
+            let data;
+            try {
+                const response = await fetch(API_URL, { method: 'POST', body: JSON.stringify(payload) });
+                data = await response.json();
+            } catch (e) {
+                throw new Error('Could not reach your Google script. Check your connection and try again.');
+            }
+            if (data.error) {
+                if (/Invalid action/i.test(data.error)) {
+                    throw new Error('Your Google script has not been updated for scanning yet. Paste the new Code.gs and ResearchRules.gs into Apps Script and redeploy.');
+                }
+                throw new Error(data.error);
+            }
+            return data;
+        }
+
+        function loadImageFromFile(file) {
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not open ' + file.name + '. Try a JPEG or PNG screenshot.')); };
+                img.src = url;
+            });
+        }
+
+        // Draw part of an image to a JPEG data URL, no larger than maxDim on the long side
+        function imageToJpeg(img, sx, sy, sw, sh, maxDim, quality) {
+            const scale = Math.min(1, maxDim / Math.max(sw, sh));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(sw * scale));
+            canvas.height = Math.max(1, Math.round(sh * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+            return canvas.toDataURL('image/jpeg', quality);
+        }
+
+        async function handleScanFiles(input) {
+            const files = Array.from(input.files || []);
+            input.value = '';
+            for (const file of files) {
+                if (scanImages.length >= SCAN_MAX_IMAGES) { setScanStatus('Up to ' + SCAN_MAX_IMAGES + ' images at a time.', true); break; }
+                try {
+                    const img = await loadImageFromFile(file);
+                    const dataUrl = imageToJpeg(img, 0, 0, img.naturalWidth, img.naturalHeight, 1280, 0.82);
+                    scanImages.push({ name: file.name, dataUrl: dataUrl, base64: dataUrl.split(',')[1], img: img });
+                    setScanStatus('');
+                } catch (e) {
+                    setScanStatus(e.message, true);
+                }
+            }
+            renderScanThumbs();
+        }
+
+        function renderScanThumbs() {
+            const box = document.getElementById('scanThumbs');
+            box.innerHTML = scanImages.map((im, i) => `
+                <div class="scan-thumb">
+                    <img src="${im.dataUrl}" alt="Image ${i + 1}">
+                    <button type="button" class="scan-thumb-x" aria-label="Remove image ${i + 1}" onclick="removeScanImage(${i})">&times;</button>
+                </div>`).join('');
+        }
+
+        function removeScanImage(i) {
+            scanImages.splice(i, 1);
+            renderScanThumbs();
+        }
+
+        function resetScan() {
+            scanImages = [];
+            scanResult = null;
+            renderScanThumbs();
+            document.getElementById('scanNote').value = '';
+            document.getElementById('scanReview').innerHTML = '';
+            document.getElementById('scanGoBtn').disabled = false;
+            setScanStatus('');
+        }
+
+        async function runScan() {
+            if (!scanImages.length) { setScanStatus('Add at least one photo or screenshot first.', true); return; }
+            const btn = document.getElementById('scanGoBtn');
+            btn.disabled = true;
+            document.getElementById('scanReview').innerHTML = '';
+            try {
+                setScanStatus('Reading your image' + (scanImages.length > 1 ? 's' : '') + '...');
+                const result = await apiPost({
+                    action: 'scan',
+                    images: scanImages.map(im => ({ mime: 'image/jpeg', data: im.base64 })),
+                    note: document.getElementById('scanNote').value.trim()
+                });
+                if (!result.wines || !result.wines.length) {
+                    setScanStatus('I could not find a wine in that image. Try a clearer, closer photo.', true);
+                    btn.disabled = false;
+                    return;
+                }
+                scanResult = result;
+                const total = result.wines.length;
+                let stopResearch = '';
+                for (let i = 0; i < total; i++) {
+                    const w = result.wines[i];
+                    w._tags = [];
+                    w._ai = {};
+                    if (stopResearch) { w._tags.push('Research: skipped (' + stopResearch + ').'); continue; }
+                    setScanStatus('Researching wine ' + (i + 1) + ' of ' + total + ': ' + w.wineName + '...');
+                    try {
+                        applyResearch(w, await apiPost({ action: 'research', wine: w }));
+                    } catch (e) {
+                        w._tags.push('Research failed (' + e.message + '). Fields left blank.');
+                        if (/limit/i.test(e.message)) stopResearch = 'daily limit reached';
+                    }
+                }
+                setScanStatus('');
+                renderScanReview();
+            } catch (e) {
+                setScanStatus(e.message, true);
+            }
+            btn.disabled = false;
+        }
+
+        // Research only fills blanks. Anything read from the image stays as read.
+        function applyResearch(w, r) {
+            w._tags = r.tags || [];
+            ['type', 'country', 'region', 'subRegion', 'appellation', 'varietal'].forEach(k => {
+                if (!w[k] && r[k]) { w[k] = r[k]; w._ai[k] = true; }
+            });
+            ['drinkWindowStart', 'drinkWindowEnd', 'windowSource', 'tastingNotes', 'foodPairings'].forEach(k => {
+                if (r[k] !== undefined && r[k] !== '') { w[k] = r[k]; w._ai[k] = true; }
+            });
+        }
+
+        function storageOptionsHtml() {
+            const seen = new Set();
+            allWines.forEach(w => { const l = (w.location || '').trim(); if (l) seen.add(l); });
+            return Array.from(seen).sort().map(l => `<option value="${esc(l)}">`).join('');
+        }
+
+        // The photo to use for a wine, by your rules: your own snap first, else a Vivino crop, else none.
+        function planPhoto(w, index) {
+            const src = scanResult.images.find(x => x.index === w.imageIndex) || { sourceType: 'other' };
+            const im = scanImages[w.imageIndex];
+            if (!im) return { kind: 'none', why: 'No photo' };
+            const sameImage = scanResult.wines.filter(x => x.imageIndex === w.imageIndex).length;
+            if (src.sourceType === 'bottle_photo') {
+                if (sameImage === 1) return { kind: 'photo', dataUrl: im.dataUrl, why: 'Your photo' };
+                return { kind: 'none', why: 'No photo (several wines in one picture)' };
+            }
+            if (src.sourceType === 'vivino_screenshot' && Array.isArray(w.labelBox) && w.labelBox.length === 4) {
+                const [y0, x0, y1, x1] = w.labelBox;
+                const nw = im.img.naturalWidth, nh = im.img.naturalHeight;
+                const sx = Math.round(x0 / 1000 * nw), sy = Math.round(y0 / 1000 * nh);
+                const sw = Math.round((x1 - x0) / 1000 * nw), sh = Math.round((y1 - y0) / 1000 * nh);
+                if (sw > 20 && sh > 20) {
+                    return { kind: 'crop', dataUrl: imageToJpeg(im.img, sx, sy, sw, sh, 800, 0.85), why: 'Cropped from your Vivino screenshot. Check the crop.' };
+                }
+            }
+            return { kind: 'none', why: 'No photo' };
+        }
+
+        function matchOptionsHtml(w) {
+            const m = w.matches || [];
+            if (!m.length) return '';
+            const strongFirst = m[0].strength === 'strong';
+            const opts = m.map((x, k) => `<option value="${esc(x.id)}"${strongFirst && k === 0 ? ' selected' : ''}>Add to existing: ${esc(x.wineName)} ${esc(x.vintage)} (${x.quantity} now)${x.strength === 'possible' ? ' - possible match' : ''}</option>`).join('');
+            return `
+                <div class="scan-field wide">
+                    <label>Already in your cellar?</label>
+                    <select data-f="match">${opts}<option value="new"${strongFirst ? '' : ' selected'}>New wine</option></select>
+                    <div class="scan-hint" data-role="matchHint"></div>
+                </div>`;
+        }
+
+        function vivinoHtml(w) {
+            if (!w.vivinoRating) return '';
+            const n = w.vivinoRatingsCount;
+            if (!(n >= 50)) {
+                return `<div class="scan-field wide"><div class="scan-hint">Vivino ${esc(w.vivinoRating)} from ${esc(n || 'unknown')} ratings is below 50, so community score stays blank.</div></div>`;
+            }
+            return `
+                <div class="scan-field wide">
+                    <label>Community score from Vivino ${esc(w.vivinoRating)} (${esc(n)} ratings)</label>
+                    <select data-f="vivinoStyle" onchange="applyVivinoStyle(this)">
+                        <option value="">Leave blank (choose the wine style to fill it)</option>
+                        <option value="gc">Grand Cru or top-tier age-worthy: (rating + 0.3) x 20</option>
+                        <option value="prem">Premium age-worthy: (rating + 0.2) x 20</option>
+                        <option value="every">Fruit-forward or everyday: rating x 20</option>
+                        <option value="natural">Natural or orange: leave blank (CellarTracker only)</option>
+                    </select>
+                </div>`;
+        }
+
+        function applyVivinoStyle(sel) {
+            const card = sel.closest('.scan-card');
+            const w = scanResult.wines[parseInt(card.dataset.i, 10)];
+            const r = w.vivinoRating;
+            const add = { gc: 0.3, prem: 0.2, every: 0 }[sel.value];
+            const input = card.querySelector('[data-f="communityScore"]');
+            input.value = add === undefined ? '' : String(Math.round((r + add) * 20 * 10) / 10);
+        }
+
+        function fieldHtml(w, key, label, opts) {
+            opts = opts || {};
+            const ai = w._ai[key] ? ' ai' : '';
+            const title = w._ai[key] ? ' title="Filled by AI research. Please check it."' : '';
+            const val = w[key] === undefined || w[key] === null ? '' : w[key];
+            const cls = 'scan-field' + (opts.wide ? ' wide' : '');
+            if (opts.type === 'select') {
+                return `<div class="${cls}"><label>${label}</label><select data-f="${key}" class="${ai.trim()}"${title}><option value="">Not sure</option>${SCAN_TYPES.map(t => `<option value="${esc(t)}"${t === val ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
+            }
+            if (opts.type === 'textarea') {
+                return `<div class="${cls}"><label>${label}</label><textarea data-f="${key}" rows="3" class="${ai.trim()}"${title}>${esc(val)}</textarea></div>`;
+            }
+            const extra = (opts.list ? ' list="' + opts.list + '"' : '') + (opts.input ? ' type="' + opts.input + '"' : '') + (opts.attrs || '');
+            return `<div class="${cls}"><label>${label}${opts.required ? ' *' : ''}</label><input data-f="${key}" value="${esc(val)}" class="${ai.trim()}"${title}${extra}></div>`;
+        }
+
+        function renderScanReview() {
+            const review = document.getElementById('scanReview');
+            document.getElementById('storageList').innerHTML = storageOptionsHtml();
+            const wines = scanResult.wines;
+            wines.forEach((w, i) => { w._photo = planPhoto(w, i); });
+            review.innerHTML = `
+                <h3 class="scan-title">Check ${wines.length} wine${wines.length > 1 ? 's' : ''} before saving</h3>
+                <p class="scan-help">Dashed boxes were filled by AI research from Google Search. They are not page-verified, so please check them. Anything blank was not found. Professional scores are not researched here.</p>
+                ${wines.map((w, i) => `
+                <div class="scan-card" data-i="${i}">
+                    <div class="scan-card-head">
+                        <label class="scan-include"><input type="checkbox" data-f="include" checked onchange="this.closest('.scan-card').classList.toggle('skipped', !this.checked)"> Add this wine</label>
+                        <span class="scan-status-tag" data-role="state"></span>
+                    </div>
+                    <div class="scan-grid">
+                        ${matchOptionsHtml(w)}
+                        <div class="scan-field wide scan-photo">
+                            ${w._photo.kind !== 'none'
+                                ? `<img src="${w._photo.dataUrl}" alt="Photo to use"><label class="scan-include"><input type="checkbox" data-f="usePhoto" checked> Use this photo <span class="scan-hint">${esc(w._photo.why)}</span></label>`
+                                : `<span class="scan-hint">${esc(w._photo.why)}</span>`}
+                        </div>
+                        ${fieldHtml(w, 'wineName', 'Wine name', { wide: true, required: true })}
+                        ${fieldHtml(w, 'producer', 'Producer')}
+                        ${fieldHtml(w, 'vintage', 'Vintage (year or NV)', { attrs: ' maxlength="4"' })}
+                        ${fieldHtml(w, 'type', 'Type', { type: 'select' })}
+                        ${fieldHtml(w, 'varietal', 'Varietal')}
+                        ${fieldHtml(w, 'country', 'Country')}
+                        ${fieldHtml(w, 'region', 'Region')}
+                        ${fieldHtml(w, 'appellation', 'Appellation')}
+                        ${fieldHtml(w, 'quantity', '<span data-role="qtyLabel">Bottles</span>', { input: 'number', attrs: ' min="1" max="999"', required: true })}
+                        ${fieldHtml(w, 'storageLocation', 'Stored where', { list: 'storageList' })}
+                        ${fieldHtml(w, 'drinkWindowStart', 'Drink from (year)', { input: 'number' })}
+                        ${fieldHtml(w, 'drinkWindowEnd', 'Drink to (year)', { input: 'number' })}
+                        ${w.purchasePrice !== '' || w.purchaseDate ? fieldHtml(w, 'purchasePrice', 'Price per bottle', { input: 'number', attrs: ' step="0.01"' }) + fieldHtml(w, 'purchaseDate', 'Purchase date', { attrs: ' placeholder="YYYY-MM-DD"' }) : ''}
+                        ${vivinoHtml(w)}
+                        ${fieldHtml(w, 'communityScore', 'Community score')}
+                        ${fieldHtml(w, 'tastingNotes', 'Tasting notes', { type: 'textarea', wide: true })}
+                        ${fieldHtml(w, 'foodPairings', 'Food pairings', { wide: true })}
+                        <div class="scan-field wide">
+                            <label>Notes on where each value came from</label>
+                            <textarea data-f="personalNotes" rows="3">${esc(composeNotes(w))}</textarea>
+                        </div>
+                    </div>
+                    <div class="scan-error" data-role="error"></div>
+                </div>`).join('')}
+                <div class="scan-actions">
+                    <button type="button" class="btn btn-secondary" onclick="resetScan()">Start over</button>
+                    <button type="button" class="btn" id="scanConfirmBtn" onclick="confirmScan()">Save to my cellar</button>
+                </div>`;
+            review.querySelectorAll('.scan-card').forEach(card => {
+                const sel = card.querySelector('[data-f="match"]');
+                if (sel) { sel.addEventListener('change', () => syncMatchUi(card)); syncMatchUi(card); }
+            });
+            review.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function composeNotes(w) {
+            const lines = (w._tags || []).slice();
+            if (w.vivinoRating) {
+                lines.push(w.vivinoRatingsCount >= 50
+                    ? 'Community: Vivino ' + w.vivinoRating + ' (' + w.vivinoRatingsCount + ' ratings) seen on your screenshot; community score only set if you chose a wine style.'
+                    : 'Community: blank - Vivino shows under 50 ratings.');
+            }
+            lines.push('Added by scan on ' + new Date().toISOString().split('T')[0] + '.');
+            return lines.join(' ');
+        }
+
+        // When "Add to existing" is chosen, the quantity means bottles to add and other fields are not changed
+        function syncMatchUi(card) {
+            const sel = card.querySelector('[data-f="match"]');
+            const existing = sel && sel.value !== 'new';
+            const label = card.querySelector('[data-role="qtyLabel"]');
+            if (label) label.textContent = existing ? 'Bottles to add' : 'Bottles';
+            const hint = card.querySelector('[data-role="matchHint"]');
+            if (hint) hint.textContent = existing ? 'Only the bottle count of the existing wine changes. Other fields and the photo are not touched.' : '';
+            card.querySelectorAll('.scan-photo').forEach(el => { el.hidden = !!existing; });
+        }
+
+        async function confirmScan() {
+            const btn = document.getElementById('scanConfirmBtn');
+            const cards = Array.from(document.querySelectorAll('#scanReview .scan-card'));
+            const val = (card, f) => { const el = card.querySelector('[data-f="' + f + '"]'); return el ? el.value.trim() : ''; };
+            // Check everything first, so nothing is half-saved because of a typo
+            let problems = 0;
+            cards.forEach(card => {
+                card.querySelector('[data-role="error"]').textContent = '';
+                if (card.dataset.done === '1' || !card.querySelector('[data-f="include"]').checked) return;
+                const qty = parseInt(val(card, 'quantity'), 10);
+                let msg = '';
+                if (!val(card, 'wineName')) msg = 'Wine name is needed.';
+                else if (!(qty >= 1 && qty <= 999)) msg = 'How many bottles? Enter 1 or more.';
+                if (msg) { card.querySelector('[data-role="error"]').textContent = msg; problems++; }
+            });
+            if (problems) { setScanStatus('Fix the ' + problems + ' wine' + (problems > 1 ? 's' : '') + ' marked in red first.', true); return; }
+
+            btn.disabled = true;
+            setScanStatus('Saving...');
+            let added = 0, updated = 0, failed = 0, noPhoto = 0;
+            for (const card of cards) {
+                const i = parseInt(card.dataset.i, 10);
+                const w = scanResult.wines[i];
+                const state = card.querySelector('[data-role="state"]');
+                if (card.dataset.done === '1' || !card.querySelector('[data-f="include"]').checked) continue;
+                try {
+                    const matchSel = card.querySelector('[data-f="match"]');
+                    const qty = parseInt(val(card, 'quantity'), 10);
+                    if (matchSel && matchSel.value !== 'new') {
+                        await apiPost({ action: 'addQuantity', id: matchSel.value, amount: qty });
+                        updated++;
+                        state.textContent = 'Added to existing wine';
+                    } else {
+                        const wine = {
+                            wineName: val(card, 'wineName'), producer: val(card, 'producer'), vintage: val(card, 'vintage'),
+                            type: val(card, 'type'), varietal: val(card, 'varietal'), country: val(card, 'country'),
+                            region: val(card, 'region'), appellation: val(card, 'appellation'), quantity: qty,
+                            storageLocation: val(card, 'storageLocation'),
+                            drinkWindowStart: val(card, 'drinkWindowStart'), drinkWindowEnd: val(card, 'drinkWindowEnd'),
+                            windowSource: val(card, 'drinkWindowStart') && w.windowSource && w._ai.drinkWindowStart ? w.windowSource : '',
+                            communityScore: val(card, 'communityScore'), tastingNotes: val(card, 'tastingNotes'),
+                            foodPairings: val(card, 'foodPairings'), personalNotes: val(card, 'personalNotes'),
+                            purchasePrice: val(card, 'purchasePrice'), purchaseDate: val(card, 'purchaseDate'),
+                            size: w.size || '', designation: w.designation || ''
+                        };
+                        const photoBox = card.querySelector('[data-f="usePhoto"]');
+                        if (photoBox && photoBox.checked && w._photo && w._photo.kind !== 'none') {
+                            try {
+                                const saved = await apiPost({ action: 'savePhoto', image: { mime: 'image/jpeg', data: w._photo.dataUrl.split(',')[1] }, name: wine.wineName + ' ' + wine.vintage });
+                                wine.photoUrl = saved.url;
+                            } catch (pe) {
+                                noPhoto++;
+                            }
+                        }
+                        await apiPost({ action: 'add', wine: wine });
+                        added++;
+                        state.textContent = 'Added';
+                    }
+                    card.dataset.done = '1';
+                    card.classList.add('saved');
+                    card.querySelectorAll('input, select, textarea').forEach(el => { el.disabled = true; });
+                } catch (e) {
+                    failed++;
+                    card.querySelector('[data-role="error"]').textContent = 'Not saved: ' + e.message;
+                }
+            }
+            btn.disabled = false;
+            const parts = [];
+            if (added) parts.push(added + ' added');
+            if (updated) parts.push(updated + ' topped up');
+            if (noPhoto) parts.push(noPhoto + ' without photo because the photo did not save');
+            if (failed) parts.push(failed + ' not saved (marked in red; press Save again to retry those)');
+            setScanStatus(parts.join('. ') + '.', failed > 0);
+            await loadWines();
         }
 
         async function addWine() {
