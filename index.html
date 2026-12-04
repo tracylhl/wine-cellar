@@ -622,49 +622,9 @@
         }
 
         /* ===== DESIGN REFRESH ===== */
-        .header-tools { display: flex; align-items: center; gap: 10px; }
-        .menu-wrap { position: relative; }
-        .menu-btn {
-            background: var(--bg-secondary);
-            color: var(--text-primary);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            width: 44px;
-            height: 44px;
-            font-size: 22px;
-            line-height: 1;
-            cursor: pointer;
-        }
-        .menu-btn:hover, .menu-btn[aria-expanded="true"] { background: var(--accent-primary); color: var(--card-bg); }
-        .menu-list {
-            position: absolute;
-            right: 0;
-            top: calc(100% + 6px);
-            min-width: 180px;
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            box-shadow: 0 8px 24px var(--shadow);
-            padding: 6px;
-            z-index: 1500;
-        }
-        .menu-list[hidden] { display: none; }
-        .menu-item {
-            display: block;
-            width: 100%;
-            text-align: left;
-            background: none;
-            border: none;
-            color: var(--text-primary);
-            font-family: 'Lato', sans-serif;
-            font-size: 15px;
-            padding: 12px 14px;
-            min-height: 44px;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-        .menu-item.strong { font-weight: 700; color: var(--accent-primary); }
-        .menu-item:hover, .menu-item:focus-visible { background: var(--bg-secondary); outline: none; }
+        .header-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+        .header-tools .btn { padding: 10px 16px; }
+        .header-tools .theme-toggle { width: 44px; height: 44px; padding: 0; font-size: 20px; line-height: 1; }
 
         .collapsible > summary {
             cursor: pointer;
@@ -713,7 +673,8 @@
         @media (max-width: 768px) {
             .container { padding: 10px 10px 90px; }
             .header { padding: 16px; }
-            .header-top { margin-bottom: 8px; gap: 8px; }
+            .header-top { margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
+            .header-tools { width: 100%; justify-content: flex-start; }
             .header h1 { line-height: 1.15; }
             .stats-table { padding: 12px; }
             .wine-card { padding: 16px; }
@@ -960,16 +921,9 @@
             <div class="header-top">
                 <h1 ondblclick="openOverview()" title="Double-click for the cellar overview">Tracy's Wine Stash</h1>
                 <div class="header-tools">
-                    <button class="theme-toggle" onclick="toggleTheme()" title="Switch colour theme">Theme: Dark</button>
-                    <div class="menu-wrap">
-                        <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" onclick="toggleMenu(event)">&#8942;</button>
-                        <div class="menu-list" id="menuList" role="menu" hidden>
-                            <button role="menuitem" class="menu-item strong" onclick="menuAction(openAddModal)">Add Wine</button>
-                            <button role="menuitem" class="menu-item" onclick="menuAction(openOverview)">Overview</button>
-                            <button role="menuitem" class="menu-item" onclick="menuAction(openCsvModal)">Import CSV</button>
-                            <button role="menuitem" class="menu-item" onclick="menuAction(exportCsv)">Export CSV</button>
-                        </div>
-                    </div>
+                    <button class="btn" onclick="openAddModal()">Add Wine</button>
+                    <button class="btn btn-secondary" onclick="openOverview()">Overview</button>
+                    <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()" aria-label="Switch to light mode" title="Switch to light mode">&#9728;</button>
                 </div>
             </div>
             
@@ -1410,31 +1364,15 @@
             updateThemeButton();
         }
 
-        function toggleMenu(e) {
-            if (e) e.stopPropagation();
-            const list = document.getElementById('menuList');
-            const open = list.hidden;
-            list.hidden = !open;
-            document.getElementById('menuBtn').setAttribute('aria-expanded', String(open));
-            if (open) { const first = list.querySelector('.menu-item'); if (first) first.focus(); }
-        }
-        function closeMenu() {
-            const list = document.getElementById('menuList');
-            if (list && !list.hidden) {
-                list.hidden = true;
-                document.getElementById('menuBtn').setAttribute('aria-expanded', 'false');
-            }
-        }
-        function menuAction(fn) { closeMenu(); fn(); }
-        document.addEventListener('click', e => { if (!e.target.closest('.menu-wrap')) closeMenu(); });
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); } });
-        window.toggleMenu = toggleMenu;
-        window.menuAction = menuAction;
-
         function updateThemeButton() {
-            const btn = document.querySelector('.theme-toggle');
-            const isSand = document.documentElement.getAttribute('data-theme') === 'sand';
-            if (btn) btn.textContent = isSand ? 'Theme: Light' : 'Theme: Dark';
+            const btn = document.getElementById('themeBtn');
+            if (!btn) return;
+            const isLight = document.documentElement.getAttribute('data-theme') === 'sand';
+            // Show the icon of the mode you would switch TO: sun in dark mode, moon in light mode
+            btn.innerHTML = isLight ? '&#9790;' : '&#9728;';
+            const label = isLight ? 'Switch to dark mode' : 'Switch to light mode';
+            btn.title = label;
+            btn.setAttribute('aria-label', label);
         }
 
         // Load saved theme
