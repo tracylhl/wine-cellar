@@ -688,7 +688,8 @@
         .wine-card.type-red { border-left-color: #c0392b; }
         .wine-card.type-white { border-left-color: #e0c24a; }
         .wine-card.type-rose { border-left-color: #e58fa0; }
-        .wine-card.type-sparkling { border-left-color: #87ceeb; }
+        .wine-card.type-orange { border-left-color: #e07b39; }
+        .wine-card.type-sparkling { border-left-color: #f1e6c4; }
         .wine-card.type-fortified, .wine-card.type-dessert { border-left-color: #da70d6; }
 
         /* Drink-window tag */
@@ -708,6 +709,22 @@
 
         .drink-tag.research { background: rgba(201, 169, 97, 0.15); color: var(--accent-primary); border-color: var(--accent-primary); }
         .drink-tag.research.review { background: var(--accent-primary); color: var(--card-bg); }
+
+        /* Card layout: score in the top right corner, tags on one aligned row */
+        .wine-card { position: relative; }
+        .wine-title-section { min-width: 0; padding-right: 52px; }
+        .wine-meta { line-height: 1.5; }
+        .wine-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+        .wine-tags .drink-tag { margin-left: 0; }
+        .wine-card .wine-score-badge {
+            position: absolute; top: 14px; right: 14px; margin: 0; padding: 0;
+            width: 44px; height: 44px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 15px; line-height: 1;
+        }
+        .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+        .edit-photo-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+        .edit-photo-row img { width: 56px; height: 72px; object-fit: contain; border-radius: 6px; border: 1px solid var(--border); background: #fff; }
 
         @media (max-width: 768px) {
             .container { padding: 10px 10px 90px; }
@@ -981,6 +998,7 @@
                         <option value="vintage">Vintage</option>
                         <option value="drinkFrom">Drink From</option>
                         <option value="score">Score</option>
+                        <option value="dateAdded">Date added (newest first)</option>
                     </select>
                 </div>
                 
@@ -1006,32 +1024,56 @@
                 <!-- Food Pairing Filters -->
                 <div class="food-pairing-filters">
                     <div class="food-checkbox-wrapper">
-                        <input type="checkbox" id="foodRedMeat" onchange="filterWines()">
-                        <label for="foodRedMeat">Red Meat</label>
+                        <input type="checkbox" id="food_redMeat" data-cat="redMeat" onchange="filterWines()">
+                        <label for="food_redMeat">Red Meat</label>
                     </div>
                     <div class="food-checkbox-wrapper">
-                        <input type="checkbox" id="foodWhiteMeat" onchange="filterWines()">
-                        <label for="foodWhiteMeat">White Meat</label>
+                        <input type="checkbox" id="food_whiteMeat" data-cat="whiteMeat" onchange="filterWines()">
+                        <label for="food_whiteMeat">White Meat</label>
                     </div>
                     <div class="food-checkbox-wrapper">
-                        <input type="checkbox" id="foodSeafood" onchange="filterWines()">
-                        <label for="foodSeafood">Seafood</label>
+                        <input type="checkbox" id="food_seafood" data-cat="seafood" onchange="filterWines()">
+                        <label for="food_seafood">Seafood</label>
                     </div>
                     <div class="food-checkbox-wrapper">
-                        <input type="checkbox" id="foodSpicy" onchange="filterWines()">
-                        <label for="foodSpicy">Spicy Food</label>
+                        <input type="checkbox" id="food_pasta" data-cat="pasta" onchange="filterWines()">
+                        <label for="food_pasta">Pasta</label>
                     </div>
                     <div class="food-checkbox-wrapper">
-                        <input type="checkbox" id="foodPasta" onchange="filterWines()">
-                        <label for="foodPasta">Pasta</label>
+                        <input type="checkbox" id="food_dessert" data-cat="dessert" onchange="filterWines()">
+                        <label for="food_dessert">Dessert</label>
                     </div>
                     <div class="food-checkbox-wrapper">
-                        <input type="checkbox" id="foodDessert" onchange="filterWines()">
-                        <label for="foodDessert">Dessert</label>
+                        <input type="checkbox" id="food_cheese" data-cat="cheese" onchange="filterWines()">
+                        <label for="food_cheese">Cheese</label>
                     </div>
                     <div class="food-checkbox-wrapper">
-                        <input type="checkbox" id="foodCheese" onchange="filterWines()">
-                        <label for="foodCheese">Cheese</label>
+                        <input type="checkbox" id="food_chinese" data-cat="chinese" onchange="filterWines()">
+                        <label for="food_chinese">Chinese</label>
+                    </div>
+                    <div class="food-checkbox-wrapper">
+                        <input type="checkbox" id="food_japanese" data-cat="japanese" onchange="filterWines()">
+                        <label for="food_japanese">Japanese</label>
+                    </div>
+                    <div class="food-checkbox-wrapper">
+                        <input type="checkbox" id="food_singaporean" data-cat="singaporean" onchange="filterWines()">
+                        <label for="food_singaporean">Singaporean</label>
+                    </div>
+                    <div class="food-checkbox-wrapper">
+                        <input type="checkbox" id="food_otherAsian" data-cat="otherAsian" onchange="filterWines()">
+                        <label for="food_otherAsian">Other Asian</label>
+                    </div>
+                    <div class="food-checkbox-wrapper">
+                        <input type="checkbox" id="food_italian" data-cat="italian" onchange="filterWines()">
+                        <label for="food_italian">Italian</label>
+                    </div>
+                    <div class="food-checkbox-wrapper">
+                        <input type="checkbox" id="food_mediterranean" data-cat="mediterranean" onchange="filterWines()">
+                        <label for="food_mediterranean">Mediterranean / Middle Eastern</label>
+                    </div>
+                    <div class="food-checkbox-wrapper">
+                        <input type="checkbox" id="food_mexicanBbq" data-cat="mexicanBbq" onchange="filterWines()">
+                        <label for="food_mexicanBbq">Mexican / BBQ</label>
                     </div>
                 </div>
                 </details>
@@ -1043,7 +1085,7 @@
         </div>
 
         <!-- The time below is when this version of the page was uploaded. Update data-built on every push. -->
-        <footer class="site-footer">Page last updated <time id="buildStamp" data-built="2026-12-04T05:42:00Z">2026-12-04T05:42:00Z</time></footer>
+        <footer class="site-footer">Page last updated <time id="buildStamp" data-built="2026-12-07T06:40:00Z">2026-12-07T06:40:00Z</time></footer>
     </div>
 
     <!-- Add Wine Modal -->
@@ -1094,6 +1136,7 @@
                         <option value="Red">Red</option>
                         <option value="White">White</option>
                         <option value="Rosé">Rosé</option>
+                        <option value="Orange">Orange</option>
                         <option value="Sparkling">Sparkling</option>
                         <option value="Fortified">Fortified</option>
                         <option value="Dessert">Dessert</option>
@@ -1196,6 +1239,7 @@
                         <option value="Red">Red</option>
                         <option value="White">White</option>
                         <option value="Rosé">Rosé</option>
+                        <option value="Orange">Orange</option>
                         <option value="Sparkling">Sparkling</option>
                         <option value="Fortified">Fortified</option>
                         <option value="Dessert">Dessert</option>
@@ -1258,8 +1302,15 @@
                     <input type="text" id="editFoodPairings">
                 </div>
                 <div class="form-group">
-                    <label>Photo URL</label>
-                    <input type="text" id="editPhotoUrl">
+                    <label>Photo</label>
+                    <input type="text" id="editPhotoUrl" placeholder="Photo link (filled in when you add a photo)">
+                    <div class="edit-photo-row">
+                        <img id="editPhotoPreview" alt="Wine photo" hidden>
+                        <label class="btn btn-secondary" style="cursor:pointer;margin:0;">Take or choose photo
+                            <input type="file" id="editPhotoFile" accept="image/*" hidden onchange="handleEditPhoto(this)">
+                        </label>
+                        <span id="editPhotoStatus" class="scan-hint" role="status" aria-live="polite"></span>
+                    </div>
                 </div>
             </div>
             <div class="modal-actions">
@@ -1359,10 +1410,16 @@
             redMeat: ['beef', 'lamb', 'venison', 'game', 'deer', 'duck', 'steak', 'ribs', 'short rib', 'bison', 'elk', 'wild boar', 'veal'],
             whiteMeat: ['chicken', 'turkey', 'pork', 'poultry'],
             seafood: ['fish', 'salmon', 'tuna', 'shrimp', 'lobster', 'crab', 'shellfish', 'scallops', 'oysters', 'mussels', 'clams', 'prawns', 'seafood', 'anchovy', 'sardine', 'sea bass', 'halibut', 'cod'],
-            spicy: ['spicy', 'curry', 'chili', 'thai', 'indian', 'szechuan', 'hot', 'jalapeño', 'pepper'],
             pasta: ['pasta', 'spaghetti', 'lasagna', 'ravioli', 'carbonara', 'bolognese', 'penne', 'linguine', 'fettuccine', 'tagliatelle'],
             dessert: ['chocolate', 'dessert', 'cake', 'tart', 'fruit dessert', 'sweet', 'pudding', 'pie', 'pastry', 'soufflé', 'crème'],
-            cheese: ['cheese', 'cheddar', 'brie', 'goat cheese', 'blue cheese', 'parmesan', 'aged cheese']
+            cheese: ['cheese', 'cheddar', 'brie', 'goat cheese', 'blue cheese', 'parmesan', 'aged cheese'],
+            chinese: ['chinese', 'dim sum', 'cantonese', 'sichuan', 'szechuan', 'peking', 'hotpot', 'hot pot', 'stir-fry', 'stir fry', 'roast duck', 'char siu', 'wonton', 'dumpling', 'mapo', 'congee'],
+            japanese: ['japanese', 'sushi', 'sashimi', 'tempura', 'ramen', 'yakitori', 'teriyaki', 'teppanyaki', 'tonkatsu', 'udon', 'miso', 'izakaya', 'unagi'],
+            singaporean: ['singapor', 'chilli crab', 'chili crab', 'laksa', 'chicken rice', 'satay', 'hawker', 'kway teow', 'bak kut teh', 'rendang', 'nasi lemak', 'malay', 'peranakan', 'nyonya', 'curry puff', 'prata'],
+            otherAsian: ['thai', 'vietnamese', 'korean', 'indian', 'curry', 'pho', 'kimchi', 'bulgogi', 'pad thai', 'tikka', 'tandoori', 'biryani', 'banh mi', 'southeast asian', 'asian'],
+            italian: ['italian', 'pizza', 'risotto', 'osso buco', 'antipast', 'parmigiana', 'prosciutto', 'bruschetta', 'gnocchi', 'polenta', 'tuscan', 'saltimbocca'],
+            mediterranean: ['mediterranean', 'middle eastern', 'mezze', 'greek', 'tapas', 'spanish', 'tagine', 'kebab', 'falafel', 'hummus', 'moroccan', 'lebanese', 'turkish', 'paella', 'moussaka', 'shawarma', 'kofta'],
+            mexicanBbq: ['mexican', 'taco', 'burrito', 'enchilada', 'fajita', 'tex-mex', 'bbq', 'barbecue', 'barbeque', 'smoked', 'brisket', 'pulled pork', 'burger']
         };
 
         // Helper function to normalize wine data field names
@@ -1375,6 +1432,11 @@
             if (Array.isArray(v)) return v.join('; ');
             if (typeof v === 'object') return '';
             return String(v);
+        }
+
+        // CSS class suffix for a wine type. Strips accents so "Rosé" becomes "rose".
+        function typeClass(t) {
+            return esc(String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, ''));
         }
 
         function normalizeWine(wine) {
@@ -1691,15 +1753,8 @@
             const quantityFilter = document.getElementById('quantityFilter').value;
 
             // Food pairing filters
-            const foodFilters = {
-                redMeat: document.getElementById('foodRedMeat').checked,
-                whiteMeat: document.getElementById('foodWhiteMeat').checked,
-                seafood: document.getElementById('foodSeafood').checked,
-                spicy: document.getElementById('foodSpicy').checked,
-                pasta: document.getElementById('foodPasta').checked,
-                dessert: document.getElementById('foodDessert').checked,
-                cheese: document.getElementById('foodCheese').checked
-            };
+            const foodFilters = {};
+            document.querySelectorAll('.food-pairing-filters input[data-cat]').forEach(cb => { foodFilters[cb.dataset.cat] = cb.checked; });
 
             // Check if any food filters are active
             const hasFoodFilters = Object.values(foodFilters).some(v => v);
@@ -1755,32 +1810,47 @@
                 return searchMatch && typeMatch && grapeMatch && countryMatch && quantityMatch && foodMatch;
             });
 
+            if (sortChosen) {
+                const sortBy = document.getElementById('sortBy').value;
+                filtered = filtered.slice().sort((a, b) => compareWines(a, b, sortBy));
+            }
             displayWines(filtered);
         }
 
-        function sortWines() {
-            const sortBy = document.getElementById('sortBy').value;
-            const filtered = Array.from(allWines);
-            
-            filtered.sort((a, b) => {
-                switch(sortBy) {
-                    case 'vintage':
-                        return (parseInt(b.vintage) || 0) - (parseInt(a.vintage) || 0);
-                    case 'producer':
-                        return (a.producer || '').localeCompare(b.producer || '');
-                    case 'drinkFrom':
-                        return (parseInt(a.drinkFrom) || 9999) - (parseInt(b.drinkFrom) || 9999);
-                    case 'score':
-                        // Sort by professional score first; fall back to community score (marked with *)
-                        const scoreA = parseFloat(a.personalScore) || parseFloat(a.communityScore) || 0;
-                        const scoreB = parseFloat(b.personalScore) || parseFloat(b.communityScore) || 0;
-                        return scoreB - scoreA;
-                    default:
-                        return 0;
+        // Sorting only applies after the user picks a sort, so the first view keeps its old order.
+        let sortChosen = false;
+
+        function compareWines(a, b, sortBy) {
+            switch (sortBy) {
+                case 'vintage':
+                    return (parseInt(b.vintage) || 0) - (parseInt(a.vintage) || 0);
+                case 'producer':
+                    return (a.producer || '').localeCompare(b.producer || '');
+                case 'drinkFrom':
+                    return (parseInt(a.drinkFrom) || 9999) - (parseInt(b.drinkFrom) || 9999);
+                case 'score': {
+                    // Sort by professional score first; fall back to community score (marked with *)
+                    const scoreA = parseFloat(a.personalScore) || parseFloat(a.communityScore) || 0;
+                    const scoreB = parseFloat(b.personalScore) || parseFloat(b.communityScore) || 0;
+                    return scoreB - scoreA;
                 }
-            });
-            
-            displayWines(filtered);
+                case 'dateAdded': {
+                    // Newest first. Wines with no date go last.
+                    const tA = Date.parse(a.dateAdded) || 0;
+                    const tB = Date.parse(b.dateAdded) || 0;
+                    if (!tA && !tB) return 0;
+                    if (!tA) return 1;
+                    if (!tB) return -1;
+                    return tB - tA;
+                }
+                default:
+                    return 0;
+            }
+        }
+
+        function sortWines() {
+            sortChosen = true;
+            filterWines();   // keeps any filters that are switched on
         }
 
         function displayWines(wines) {
@@ -1811,7 +1881,8 @@
                 const scoreLabel = rawScore ? (rawProfScore ? '' : '*') : '';
                 
                 return `
-                    <div class="wine-card type-${esc((wine.wineType || '').toLowerCase().replace(/[^a-z]/g,''))} ${isExpanded ? 'expanded' : ''}" id="card-${wineId}">
+                    <div class="wine-card type-${typeClass(wine.wineType)} ${isExpanded ? 'expanded' : ''}" id="card-${wineId}" title="${esc(wine.wineType)}">
+                        ${score ? `<span class="wine-score-badge" title="${scoreLabel ? 'Community score (no professional score available)' : 'Professional score'}">${score}${scoreLabel}</span>` : ''}
                         <div class="wine-header">
                             ${photoUrl ? 
                                 `<img src="${esc(photoUrl)}" alt="${esc(wine.wineName) || 'Wine'}" class="wine-image" onerror="this.style.display='none'">` :
@@ -1821,11 +1892,11 @@
                                 <div class="wine-name">${esc(wine.wineName) || 'Unnamed Wine'}</div>
                                 <div class="wine-producer">${esc(wine.producer) || ''}</div>
                                 <div class="wine-meta">
-                                    <span class="wine-type-badge ${esc((wine.wineType || '').toLowerCase().replace(/[^a-z]/g,''))}">${esc(wine.wineType)}</span>
-                                    ${esc(wine.vintage) || ''} ${wine.varietal ? '| ' + esc(wine.varietal) : ''}
-                                    ${drinkTagHtml(wine)}
-                                    ${researchTagHtml(wine)}
-                                    ${score ? `<span class="wine-score-badge" title="${scoreLabel ? 'Community score (no professional score available)' : 'Professional score'}">${score}${scoreLabel}</span>` : ''}
+                                    ${wine.wineType ? `<span class="sr-only">${esc(wine.wineType)} wine. </span>` : ''}${esc(wine.vintage) || ''} ${wine.varietal ? '| ' + esc(wine.varietal) : ''}
+                                    <div class="wine-tags">
+                                        ${drinkTagHtml(wine)}
+                                        ${researchTagHtml(wine)}
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -2013,26 +2084,8 @@
                 console.log('Expanded wine:', stringId);
             }
             
-            // Re-apply current filters to maintain filtered view
-            const searchTerm = document.getElementById('searchInput').value;
-            const hasFilters = searchTerm || 
-                              document.getElementById('wineTypeFilter').value ||
-                              document.getElementById('grapeFilter').value ||
-                              document.getElementById('countryFilter').value ||
-                              document.getElementById('quantityFilter').value ||
-                              document.getElementById('foodRedMeat').checked ||
-                              document.getElementById('foodWhiteMeat').checked ||
-                              document.getElementById('foodSeafood').checked ||
-                              document.getElementById('foodSpicy').checked ||
-                              document.getElementById('foodPasta').checked ||
-                              document.getElementById('foodDessert').checked ||
-                              document.getElementById('foodCheese').checked;
-            
-            if (hasFilters) {
-                filterWines();
-            } else {
-                displayWines(allWines);
-            }
+            // Re-apply current filters and sort to maintain the view
+            filterWines();
         }
 
         // Modal functions
@@ -2082,6 +2135,8 @@
             document.getElementById('editPersonalNotes').value = wine.personalNotes || '';
             document.getElementById('editFoodPairings').value = wine.foodPairings || '';
             document.getElementById('editPhotoUrl').value = wine.photoUrl || '';
+            setEditPhotoPreview(wine.photoUrl || '');
+            document.getElementById('editPhotoStatus').textContent = '';
 
             document.getElementById('editModal').classList.add('active');
         }
@@ -2107,7 +2162,7 @@
 
         // ===== SCAN: photo / screenshot / invoice =====
         const SCAN_MAX_IMAGES = 4;
-        const SCAN_TYPES = ['Red', 'White', 'Rosé', 'Sparkling', 'Fortified', 'Dessert'];
+        const SCAN_TYPES = ['Red', 'White', 'Rosé', 'Orange', 'Sparkling', 'Fortified', 'Dessert'];
         let scanImages = [];   // { name, base64, dataUrl, w, h }
         let scanResult = null; // { images:[{index,sourceType}], wines:[...] }
 
@@ -2182,6 +2237,31 @@
                 }
             }
             renderScanThumbs();
+        }
+
+        function setEditPhotoPreview(url) {
+            const img = document.getElementById('editPhotoPreview');
+            if (url) { img.src = url; img.hidden = false; } else { img.removeAttribute('src'); img.hidden = true; }
+        }
+
+        // Edit Wine: add or replace the photo only. Nothing is scanned or read. No other field changes.
+        async function handleEditPhoto(input) {
+            const file = input.files && input.files[0];
+            input.value = '';
+            if (!file) return;
+            const status = document.getElementById('editPhotoStatus');
+            status.textContent = 'Saving photo...';
+            try {
+                const img = await loadImageFromFile(file);
+                const dataUrl = imageToJpeg(img, 0, 0, img.naturalWidth, img.naturalHeight, 1280, 0.82);
+                const name = (document.getElementById('editWineName').value + ' ' + document.getElementById('editVintage').value).trim();
+                const saved = await apiPost({ action: 'savePhoto', image: { mime: 'image/jpeg', data: dataUrl.split(',')[1] }, name: name });
+                document.getElementById('editPhotoUrl').value = saved.url;
+                setEditPhotoPreview(dataUrl);
+                status.textContent = 'Photo saved. Press Update Wine to attach it.';
+            } catch (e) {
+                status.textContent = 'Photo not saved: ' + e.message;
+            }
         }
 
         function renderScanThumbs() {
@@ -2723,6 +2803,7 @@
         window.importCsv = importCsv;
         window.filterWines = filterWines;
         window.sortWines = sortWines;
+        window.handleEditPhoto = handleEditPhoto;
         window.toggleTheme = toggleTheme;
     </script>
 
