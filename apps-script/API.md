@@ -1,19 +1,29 @@
 # Wine cellar script: actions
 
-The web address is the `API_URL` in `index.html`. GET uses `?action=...`. POST sends JSON as the body (no special headers). Every reply is JSON; on failure it has an `error` field.
+The web address is the `API_URL` in `index.html`. Every action is a POST with JSON as the body (no special headers). GET returns no data. Every reply is JSON; on failure it has an `error` field.
+
+## Access
+The address is public, so every request carries a secret in its body. Both live in Script properties, never in this repo.
+
+| Field | Script property | Allows |
+|---|---|---|
+| `passcode` | `APP_PASSCODE` | Every action |
+| `token` | `RESEARCH_TOKEN` (the research task reads it from `WINE_RESEARCH_TOKEN`) | `pending` and `applyResearch` only |
+
+A value shorter than 16 characters counts as not set. A refused request returns `locked: true`.
 
 | Action | Method | Sends | Writes to the Sheet? |
 |---|---|---|---|
-| `getAll` | GET | - | No. Returns `{wines:[...]}` |
-| `getById` | GET | `id` | No |
-| `pending` | GET | - | No. Wines with `researchStatus` = "needs research", with the facts a researcher needs |
+| `getAll` | POST | - | No. Returns `{wines:[...]}` |
+| `getById` | POST | `id` | No |
+| `pending` | POST | - | No. Wines with `researchStatus` = "needs research", with the facts a researcher needs |
 | `add` | POST | `wine: {...}` (field names = Sheet column names) | Yes. New row. Returns `{id}` |
 | `update` | POST | `id`, `wine: {...}` | Yes. Only the fields sent change (`id` and `dateAdded` never change) |
 | `addQuantity` | POST | `id`, `amount` (1 to 999) | Yes. Adds bottles to an existing wine. Returns `{newQuantity}` |
 | `consume` | POST | `id` | Yes. One bottle moves from quantity to quantityConsumed |
 | `delete` | POST | `id` | Yes |
 | `scan` | POST | `images: [{mime, data(base64)}]` (1 to 4, JPEG/PNG/WebP), `note` | **No.** Reads the images. Returns `images` (what each image is) and `wines` (each with `matches`: existing wines, same vintage, `strength` strong or possible) |
-| `applyResearch` | POST | `id`, `fields`, `notes`, `status`, `token` (only if the script has RESEARCH_TOKEN) | Narrow write, see below |
+| `applyResearch` | POST | `id`, `fields`, `notes`, `status` | Narrow write, see below |
 | `savePhoto` | POST | `image: {mime, data}`, `name` | Saves a file in Drive folder "Wine Cellar Photos". Returns `url` |
 | `chat` | POST | `systemPrompt`, `messages` | No |
 

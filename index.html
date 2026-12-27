@@ -635,6 +635,7 @@
         .scan-thumb-x { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-primary); cursor: pointer; font-size: 16px; line-height: 1; }
         .scan-status { margin-top: 12px; color: var(--text-secondary); font-size: 14px; min-height: 20px; }
         .scan-error { color: #e57373; font-size: 13px; }
+        .link-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
         :root[data-theme="sand"] .scan-error { color: #9b1c1c; }
         .scan-title { color: var(--accent-primary); font-family: 'Cormorant Garamond', serif; font-size: 24px; margin: 20px 0 6px; }
         .scan-card { border: 1px solid var(--border); border-left: 4px solid var(--accent-primary); border-radius: 10px; padding: 14px; margin-bottom: 14px; background: var(--bg-secondary); }
@@ -1085,7 +1086,24 @@
         </div>
 
         <!-- The time below is when this version of the page was uploaded. Update data-built on every push. -->
-        <footer class="site-footer">Page last updated <time id="buildStamp" data-built="2026-12-07T06:40:00Z">2026-12-07T06:40:00Z</time></footer>
+        <footer class="site-footer">Page last updated <time id="buildStamp" data-built="2026-12-27T05:58:00Z">2026-12-27T05:58:00Z</time> &middot; <button type="button" class="link-btn" onclick="lockDevice()">Lock this device</button></footer>
+    </div>
+
+    <!-- Passcode lock -->
+    <div id="lockModal" class="modal" style="z-index: 3000;">
+        <div class="modal-content" style="max-width: 420px;">
+            <div class="modal-header"><h2>Enter passcode</h2></div>
+            <div class="modal-body">
+                <form onsubmit="unlock(event)">
+                    <div class="form-group">
+                        <label for="lockInput">Passcode</label>
+                        <input type="password" id="lockInput" autocomplete="current-password" required>
+                    </div>
+                    <p id="lockError" class="scan-error" role="alert"></p>
+                    <button type="submit" class="btn">Unlock</button>
+                </form>
+            </div>
+        </div>
     </div>
 
     <!-- Add Wine Modal -->
@@ -1395,6 +1413,61 @@
 
     <script>
         const API_URL = 'https://script.google.com/macros/s/AKfycbwlkl1mIVO9P843nBVAJmnVP9D0_EMMC6PmNrxF1MCKwLLv7eLWIsskcxk6Ax9Q0mNH5w/exec';
+
+        // ---------- Passcode lock ----------
+        // The script refuses every request without the passcode. It is never stored in this file.
+        const PASS_KEY = 'cellarPasscode';
+        let passcodeMemory = ''; // used if the browser blocks storage
+
+        function getPasscode() {
+            try { return localStorage.getItem(PASS_KEY) || passcodeMemory; } catch (e) { return passcodeMemory; }
+        }
+
+        function setPasscode(value) {
+            passcodeMemory = value;
+            try {
+                if (value) localStorage.setItem(PASS_KEY, value);
+                else localStorage.removeItem(PASS_KEY);
+            } catch (e) { /* storage blocked: the passcode lasts until the page closes */ }
+        }
+
+        async function apiFetch(payload) {
+            const sent = getPasscode();
+            const response = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({}, payload, { passcode: sent })) });
+            const reply = await response.clone().json().catch(() => null);
+            // Ignore a late refusal of an old passcode if a new one has been entered since
+            if (reply && reply.locked && sent === getPasscode()) {
+                setPasscode('');
+                showLock(reply.error);
+            }
+            return response;
+        }
+
+        function showLock(message) {
+            allWines = [];
+            document.getElementById('wineGrid').innerHTML = '<div class="loading">Locked.</div>';
+            document.getElementById('lockError').textContent = message || '';
+            document.getElementById('lockModal').classList.add('active');
+            document.getElementById('lockInput').focus();
+        }
+
+        function unlock(event) {
+            event.preventDefault();
+            const value = document.getElementById('lockInput').value.trim();
+            if (!value) return;
+            setPasscode(value);
+            document.getElementById('lockInput').value = '';
+            document.getElementById('lockModal').classList.remove('active');
+            document.getElementById('wineGrid').innerHTML = '<div class="loading">Loading your cellar...</div>';
+            loadWines();
+        }
+
+        function lockDevice() {
+            setPasscode('');
+            try { localStorage.removeItem(CHAT_KEY); } catch (e) { /* storage blocked */ }
+            location.reload();
+        }
+
         // Escape text before putting it into HTML
         function esc(v) {
             return String(v == null ? '' : v)
@@ -1533,12 +1606,13 @@
             if (window.matchMedia('(max-width: 768px)').matches) {
                 ['filtersPanel'].forEach(id => { const el = document.getElementById(id); if (el) el.open = false; });
             }
-            loadWines();
+            if (getPasscode()) loadWines();
+            else showLock('');
         });
 
         async function loadWines() {
             try {
-                const response = await fetch(`${API_URL}?action=getAll`);
+                const response = await apiFetch({ action: 'getAll' });
                 
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
@@ -1570,6 +1644,7 @@
                 updateStatistics();
                 displayWines(allWines);
             } catch (error) {
+                if (document.getElementById('lockModal').classList.contains('active')) return;
                 console.error('Error loading wines:', error);
                 document.getElementById('wineGrid').innerHTML = 
                     `<div class="loading">Failed to load wines. Error: ${error.message}<br><br>Please check console for details.</div>`;
@@ -2185,7 +2260,7 @@
         async function apiPost(payload) {
             let data;
             try {
-                const response = await fetch(API_URL, { method: 'POST', body: JSON.stringify(payload) });
+                const response = await apiFetch(payload);
                 data = await response.json();
             } catch (e) {
                 throw new Error('Could not reach your Google script. Check your connection and try again.');
@@ -2577,10 +2652,7 @@
             };
 
             try {
-                const response = await fetch(API_URL, {
-                    method: 'POST',
-                    body: JSON.stringify({ action: 'add', wine: wine })
-                });
+                const response = await apiFetch({ action: 'add', wine: wine });
 
                 const data = await response.json();
                 if (data.error) {
@@ -2621,10 +2693,7 @@
             };
 
             try {
-                const response = await fetch(API_URL, {
-                    method: 'POST',
-                    body: JSON.stringify({ action: 'update', id: wineId, wine: wine })
-                });
+                const response = await apiFetch({ action: 'update', id: wineId, wine: wine });
 
                 const data = await response.json();
                 if (data.error) {
@@ -2644,10 +2713,7 @@
             if (!confirm('Are you sure you want to delete this wine?')) return;
 
             try {
-                const response = await fetch(API_URL, {
-                    method: 'POST',
-                    body: JSON.stringify({ action: 'delete', id: wineId })
-                });
+                const response = await apiFetch({ action: 'delete', id: wineId });
 
                 const data = await response.json();
                 if (data.error) {
@@ -2767,10 +2833,7 @@
                 let successCount = 0;
                 for (const wine of wines) {
                     try {
-                        const response = await fetch(API_URL, {
-                            method: 'POST',
-                            body: JSON.stringify({ action: 'add', wine: wine })
-                        });
+                        const response = await apiFetch({ action: 'add', wine: wine });
                         
                         const data = await response.json();
                         if (!data.error) successCount++;
@@ -2957,14 +3020,11 @@ RESPONSE RULES — follow strictly:
 - Format wine names in **bold**.`;
 
                 // Call via Apps Script proxy (avoids CORS, keeps API key secure)
-                const response = await fetch(API_URL, {
-                    method: 'POST',
-                    body: JSON.stringify({
+                const response = await apiFetch({
                         action: 'chat',
                         systemPrompt: systemPrompt,
                         messages: chatHistory.map(m => ({ role: m.role, content: m.content }))
-                    })
-                });
+                    });
 
                 const data = await response.json();
                 removeThinking(thinkingId);

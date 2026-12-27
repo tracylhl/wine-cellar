@@ -75,17 +75,20 @@ else:
         problems.append("API_URL is not set, so the live pending list could not be checked.")
     else:
         try:
-            pending_raw = subprocess.run(["curl", "-sL", "--max-time", "60", api + "?action=pending"],
-                                         capture_output=True, text=True, timeout=90).stdout
+            # The key goes in the request body (stdin), never in the address or command line.
+            body = json.dumps({"action": "pending", "token": os.environ.get("WINE_RESEARCH_TOKEN", "")})
+            pending_raw = subprocess.run(["curl", "-sL", "--max-time", "60", "-d", "@-", api],
+                                         input=body, capture_output=True, text=True, timeout=90).stdout
         except Exception:
             problems.append("could not reach the script to re-check the pending list.")
 if pending_raw is not None:
     try:
-        still = {str(w.get("id")) for w in json.loads(pending_raw).get("wines", [])}
+        # A refusal has no "wines" list. It must fail here, not pass as "nothing pending".
+        still = {str(w.get("id")) for w in json.loads(pending_raw)["wines"]}
         for i in ids:
             if i in still:
                 problems.append("wine %s: still marked 'needs research' after the write." % i)
-    except (ValueError, AttributeError):
+    except (ValueError, AttributeError, KeyError, TypeError):
         problems.append("the pending list reply could not be read.")
 
 # 3. the report covers every wine and every required item
@@ -105,6 +108,9 @@ else:
         problems.append("report does not say 'blank' or 'no blanks'. Every blank needs a reason.")
     if re.search(r"https://script\.google\.com/macros", report):
         problems.append("report contains the script address. Remove it.")
+    key = os.environ.get("WINE_RESEARCH_TOKEN")
+    if key and key in report:
+        problems.append("report contains the research key. Remove it.")
 
 if problems:
     out = sys.stderr if hook else sys.stdout

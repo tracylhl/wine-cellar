@@ -10,16 +10,20 @@
  * 3. Project Settings (gear icon) > Script properties > Add script property:
  *      Name:  GEMINI_API_KEY      Value: your key
  *    The key lives ONLY there. Never paste it into this file or into GitHub.
- *    Optional: add RESEARCH_TOKEN (any long random text). If it exists, the weekly
- *    research task must send the same text to write results. Leave it out for no token.
+ *    Add APP_PASSCODE: a long passphrase (16+ characters). You type it once on each
+ *    device. Without it the script refuses the app.
+ *    Add RESEARCH_TOKEN: a different long random text (16+ characters) for the weekly
+ *    research task. It can only list waiting wines and add research to them.
  * 4. Run `addMissingColumns` once (adds photoUrl and researchStatus to your sheet).
  * 5. Run `installQuarterlyBackup` once (sets up the backup, see below).
  *    Google asks you to approve Drive access. Photos use the same approval.
  * 6. Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.
  *    Execute as: Me. Who has access: Anyone. (The web address stays the same.)
+ *    "Anyone" is needed; the passcode check in this file does the locking.
+ *    Archive every OTHER deployment: old ones keep running old, unlocked code.
  *
- * ACTIONS (see API.md): getAll, getById, pending (GET); add, update, delete, consume,
- * addQuantity, chat, scan, applyResearch, savePhoto (POST). scan never writes wines.
+ * ACTIONS (see API.md), all POST: getAll, getById, pending, add, update, delete, consume,
+ * addQuantity, chat, scan, applyResearch, savePhoto. scan never writes wines.
  * Research is NOT done here: the scan marks new wines "needs research" and a weekly
  * Claude task fills them in using applyResearch.
  *
@@ -58,31 +62,47 @@ function doOptions(e) {
   return ContentService.createTextOutput('').setMimeType(ContentService.MimeType.TEXT);
 }
 
-/** HTTP GET */
-function doGet(e) {
-  try {
-    const action = e.parameter.action;
-    const callback = e.parameter.callback;
-    switch (action) {
-      case 'getAll':
-        return getAllWines(callback);
-      case 'getById':
-        return getWineById(e.parameter.id);
-      case 'pending':
-        return getPendingResearch();
-      default:
-        return createResponse({ error: 'Invalid action' }, 400);
-    }
-  } catch (error) {
-    return createResponse({ error: error.toString() }, 500);
+// ACCESS CONTROL
+// The web page is public, so the script address is public. Every request must prove who it is.
+const MIN_SECRET_LENGTH = 16;                        // Shorter values are treated as not set.
+const RESEARCH_ACTIONS = ['pending', 'applyResearch']; // All the research key can do.
+
+/**
+ * Returns null if the request is allowed, or a plain error message.
+ * APP_PASSCODE allows everything. RESEARCH_TOKEN allows only RESEARCH_ACTIONS.
+ * If a value is missing, nothing is allowed with it.
+ */
+function refusal_(data) {
+  const props = PropertiesService.getScriptProperties();
+  const passcode = String(props.getProperty('APP_PASSCODE') || '');
+  const token = String(props.getProperty('RESEARCH_TOKEN') || '');
+  if (passcode.length >= MIN_SECRET_LENGTH && data.passcode === passcode) return null;
+  if (token.length >= MIN_SECRET_LENGTH && data.token === token &&
+      RESEARCH_ACTIONS.indexOf(data.action) !== -1) return null;
+  if (passcode.length < MIN_SECRET_LENGTH) {
+    return 'Locked: set APP_PASSCODE (at least ' + MIN_SECRET_LENGTH + ' characters) in Script properties.';
   }
+  return 'Wrong or missing passcode.';
 }
 
-/** HTTP POST (create, update, delete, consume, chat) */
+/** HTTP GET: returns no data. Everything goes through POST, so secrets never sit in an address. */
+function doGet(e) {
+  return createResponse({ error: 'This address only answers the wine cellar app.' }, 403);
+}
+
+/** HTTP POST: every action, after the access check. */
 function doPost(e) {
   try {
     const data = JSON.parse(e.postData.contents);
+    const refused = refusal_(data);
+    if (refused) return createResponse({ error: refused, locked: true }, 403);
     switch (data.action) {
+      case 'getAll':
+        return getAllWines();
+      case 'getById':
+        return getWineById(data.id);
+      case 'pending':
+        return getPendingResearch();
       case 'add':
         return addWine(data.wine);
       case 'update':
@@ -422,12 +442,9 @@ function getPendingResearch() {
  *  - add text to personalNotes (appended, never replaced)
  *  - set researchStatus to "needs review" (default) or "researched"
  * It cannot change quantities, delete, or touch any other wine.
- * Send: {action:'applyResearch', id, fields:{...}, notes:'text to append', status?, token?}
+ * Send: {action:'applyResearch', id, fields:{...}, notes:'text to append', status?, token}
  */
 function applyResearch(data) {
-  const props = PropertiesService.getScriptProperties();
-  const required = props.getProperty('RESEARCH_TOKEN');
-  if (required && data.token !== required) return createResponse({ error: 'Not allowed.' }, 403);
   const fields = data.fields || {};
   const status = data.status === 'researched' ? 'researched' : 'needs review';
 
@@ -552,7 +569,7 @@ function addQuantity(id, amount) {
 }
 
 /** Get all wines */
-function getAllWines(callback) {
+function getAllWines() {
   const sheet = getSheet();
   const data = sheet.getDataRange().getValues();
   let output = { wines: [] };
@@ -564,12 +581,7 @@ function getAllWines(callback) {
       output.wines.push(wine);
     }
   }
-  const json = JSON.stringify(output);
-  if (callback) {
-    return ContentService.createTextOutput(callback + '(' + json + ')')
-      .setMimeType(ContentService.MimeType.JAVASCRIPT);
-  }
-  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+  return createResponse(output);
 }
 
 /** Get one wine by id */
